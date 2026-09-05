@@ -63,6 +63,15 @@ UMLS_API_KEY=... TERMINOLOGY_SERVICE_TOKEN=... npm start
 The checked-in `.env.example` documents all runtime variables. Secrets must be
 provided by the runtime secret manager, not stored in catalog files or images.
 
+The live IPS evidence is fail-closed: it requires the canonical fixture and a
+real UMLS key and never reports a missing credential as a skipped test:
+
+```sh
+UMLS_CREDENTIAL_FILE=/secure/umls.txt \
+IPS_ALL_SECTIONS_FIXTURE=/workspace/gdc-common-utils-ts/fixtures/fhir-ips-bundle-all-sections.json \
+npm run test:e2e:live:file
+```
+
 ## Catalog import CLI
 
 Build once, then import a historic primary document atomically:

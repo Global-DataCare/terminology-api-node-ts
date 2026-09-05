@@ -54,3 +54,22 @@ test('does not disclose the UMLS API key when the upstream rejects a request', a
       && !JSON.stringify(error).includes('top-secret'),
   );
 });
+
+test('omits LOINC parts, answer lists and Metathesaurus helper identifiers', async () => {
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    fetch: async () => Response.json({ result: { results: [
+      { ui: 'MTHU001885', rootSource: 'LNC', name: 'Body weight' },
+      { ui: 'LP65139-5', rootSource: 'LNC', name: 'Body weight' },
+      { ui: 'LA18971-4', rootSource: 'LNC', name: 'Not gaining weight' },
+      { ui: '29463-7', rootSource: 'LNC', name: 'Body weight:Mass:Pt:^Patient:Qn' },
+    ] } }),
+  });
+
+  assert.deepEqual(await client.search({
+    text: 'Body weight', language: 'en', systems: ['http://loinc.org'], limit: 20,
+  }), [{
+    source: 'LNC', system: 'http://loinc.org', code: '29463-7',
+    display: 'Body weight:Mass:Pt:^Patient:Qn',
+  }]);
+});
