@@ -1,0 +1,92 @@
+import type { CandidateSearchInput, CandidateSource, TerminologyCandidate } from './contracts.js';
+
+const DEFAULT_BASE_URL = 'https://uts-ws.nlm.nih.gov/rest';
+
+const DEFAULT_SYSTEM_SOURCES: Readonly<Record<string, readonly string[]>> = {
+  'http://loinc.org': ['LNC'],
+  'http://snomed.info/sct': ['SNOMEDCT_US', 'SNOMEDCT_VET', 'SCTSPA'],
+  'http://hl7.org/fhir/sid/icd-10': ['ICD10'],
+  'http://hl7.org/fhir/sid/icd-10-cm': ['ICD10CM'],
+  'http://www.nlm.nih.gov/research/umls/rxnorm': ['RXNORM'],
+  'http://unitsofmeasure.org': ['UCUM'],
+};
+
+type UmlsSearchResult = Readonly<{
+  ui?: unknown;
+  rootSource?: unknown;
+  name?: unknown;
+}>;
+
+export class UmlsUpstreamError extends Error {
+  public constructor(status: number) {
+    super(`UMLS request failed with status ${status}`);
+    this.name = 'UmlsUpstreamError';
+  }
+}
+
+export type UmlsClientOptions = Readonly<{
+  apiKey: string;
+  baseUrl?: string;
+  fetch?: typeof globalThis.fetch;
+  systemSources?: Readonly<Record<string, readonly string[]>>;
+}>;
+
+/** Server-only adapter for the NLM UMLS REST search endpoint. */
+export class UmlsClient implements CandidateSource {
+  readonly #apiKey: string;
+  readonly #baseUrl: URL;
+  readonly #fetch: typeof globalThis.fetch;
+  readonly #systemSources: Readonly<Record<string, readonly string[]>>;
+  readonly #sourceSystems: ReadonlyMap<string, string>;
+
+  public constructor(options: UmlsClientOptions) {
+    if (!options.apiKey.trim()) throw new Error('UMLS_API_KEY is required');
+    this.#apiKey = options.apiKey;
+    this.#baseUrl = new URL((options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '') + '/');
+    this.#fetch = options.fetch ?? globalThis.fetch;
+    this.#systemSources = options.systemSources ?? DEFAULT_SYSTEM_SOURCES;
+    this.#sourceSystems = new Map(
+      Object.entries(this.#systemSources).flatMap(([system, sources]) => (
+        sources.map((source) => [source, system] as const)
+      )),
+    );
+  }
+
+  public async search(input: CandidateSearchInput): Promise<readonly TerminologyCandidate[]> {
+    const sources = this.#resolveSources(input.systems);
+    const url = new URL('search/current', this.#baseUrl);
+    url.searchParams.set('string', input.text);
+    url.searchParams.set('returnIdType', 'code');
+    url.searchParams.set('searchType', 'words');
+    url.searchParams.set('partialSearch', 'true');
+    url.searchParams.set('includeObsolete', 'false');
+    url.searchParams.set('includeSuppressible', 'false');
+    url.searchParams.set('pageSize', '200');
+    url.searchParams.set('sabs', sources.join(','));
+    url.searchParams.set('apiKey', this.#apiKey);
+
+    const response = await this.#fetch(url, { headers: { accept: 'application/json' } });
+    if (!response.ok) throw new UmlsUpstreamError(response.status);
+    const body = await response.json() as { result?: { results?: UmlsSearchResult[] } };
+    const limit = Math.max(1, Math.min(50, Math.trunc(input.limit ?? 20)));
+    const candidates: TerminologyCandidate[] = [];
+
+    for (const item of body.result?.results ?? []) {
+      const source = typeof item.rootSource === 'string' ? item.rootSource : '';
+      const system = this.#sourceSystems.get(source);
+      const code = typeof item.ui === 'string' ? item.ui.trim() : '';
+      const display = typeof item.name === 'string' ? item.name.trim() : '';
+      if (!system || !code || !display || !sources.includes(source)) continue;
+      candidates.push({ source, system, code, display });
+      if (candidates.length >= limit) break;
+    }
+    return candidates;
+  }
+
+  #resolveSources(systems: readonly string[] | undefined): string[] {
+    const requested = systems?.length ? systems : Object.keys(this.#systemSources);
+    const sources = [...new Set(requested.flatMap((system) => this.#systemSources[system] ?? []))];
+    if (sources.length === 0) throw new Error('No supported terminology system was requested');
+    return sources;
+  }
+}

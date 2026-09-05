@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: terminology-catalogs
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: terminology-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: terminology-api }
+  template:
+    metadata:
+      labels: { app: terminology-api }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 1000
+      containers:
+        - name: api
+          image: TERMINOLOGY_IMAGE_BY_DIGEST
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - { name: PORT, value: '8080' }
+            - { name: TERMINOLOGY_CATALOG_DIR, value: /var/lib/terminology/catalogs }
+            - name: UMLS_API_KEY
+              valueFrom: { secretKeyRef: { name: terminology-api, key: umls-api-key } }
+            - name: TERMINOLOGY_SERVICE_TOKEN
+              valueFrom: { secretKeyRef: { name: terminology-api, key: service-token } }
+          volumeMounts:
+            - { name: catalogs, mountPath: /var/lib/terminology/catalogs }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      volumes:
+        - name: catalogs
+          persistentVolumeClaim: { claimName: terminology-catalogs }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: terminology-api
+spec:
+  selector: { app: terminology-api }
+  ports:
+    - { name: http, port: 8080, targetPort: http }

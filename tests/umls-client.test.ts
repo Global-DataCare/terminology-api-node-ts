@@ -1,0 +1,56 @@
+/**
+ * Flow contract:
+ * 1. The service maps canonical coding-system URIs to configured UMLS source abbreviations.
+ * 2. It sends the API key only to the configured NLM endpoint.
+ * 3. It requests source codes and converts the UMLS result without changing code identity.
+ * 4. Upstream failures expose a stable local error and never disclose the API key.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { UmlsClient, UmlsUpstreamError } from '../src/umls-client.ts';
+
+test('searches UMLS source codes for the requested canonical systems', async () => {
+  let requested: URL | undefined;
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    fetch: async (input) => {
+      requested = new URL(String(input));
+      return new Response(JSON.stringify({
+        result: { results: [{ ui: '8310-5', rootSource: 'LNC', name: 'Body temperature' }] },
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+
+  const result = await client.search({
+    text: 'temperature',
+    language: 'en',
+    systems: ['http://loinc.org'],
+    limit: 7,
+  });
+
+  assert.equal(requested?.origin, 'https://uts-ws.nlm.nih.gov');
+  assert.equal(requested?.pathname, '/rest/search/current');
+  assert.equal(requested?.searchParams.get('sabs'), 'LNC');
+  assert.equal(requested?.searchParams.get('returnIdType'), 'code');
+  assert.equal(requested?.searchParams.get('apiKey'), 'top-secret');
+  assert.deepEqual(result, [{
+    source: 'LNC',
+    system: 'http://loinc.org',
+    code: '8310-5',
+    display: 'Body temperature',
+  }]);
+});
+
+test('does not disclose the UMLS API key when the upstream rejects a request', async () => {
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    fetch: async () => new Response('key top-secret rejected', { status: 401 }),
+  });
+
+  await assert.rejects(
+    client.search({ text: 'fever', language: 'en' }),
+    (error: unknown) => error instanceof UmlsUpstreamError
+      && error.message === 'UMLS request failed with status 401'
+      && !JSON.stringify(error).includes('top-secret'),
+  );
+});

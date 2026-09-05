@@ -1,0 +1,29 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: terminology-import-
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 1000
+      containers:
+        - name: importer
+          image: TERMINOLOGY_IMAGE_BY_DIGEST
+          command: [node, dist/cli.js, import, /imports/primary-document.json]
+          env:
+            - { name: TERMINOLOGY_CATALOG_DIR, value: /var/lib/terminology/catalogs }
+          volumeMounts:
+            - { name: catalogs, mountPath: /var/lib/terminology/catalogs }
+            - { name: import, mountPath: /imports, readOnly: true }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      volumes:
+        - name: catalogs
+          persistentVolumeClaim: { claimName: terminology-catalogs }
+        - name: import
+          configMap: { name: terminology-import }
