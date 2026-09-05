@@ -17,6 +17,17 @@ type UmlsSearchResult = Readonly<{
   name?: unknown;
 }>;
 
+function isUsableSourceCode(source: string, code: string): boolean {
+  if (source === 'LNC') return /^\d{1,7}-[\dX]$/.test(code);
+  if (source === 'ICD10' || source === 'ICD10CM') {
+    return /^[A-Z][0-9][0-9A-Z](?:\.[0-9A-Z]{1,4})?$/.test(code);
+  }
+  if (source.startsWith('SNOMEDCT_') || source === 'SCTSPA' || source === 'RXNORM') {
+    return /^\d+$/.test(code);
+  }
+  return true;
+}
+
 export class UmlsUpstreamError extends Error {
   public constructor(status: number) {
     super(`UMLS request failed with status ${status}`);
@@ -76,7 +87,7 @@ export class UmlsClient implements CandidateSource {
       const system = this.#sourceSystems.get(source);
       const code = typeof item.ui === 'string' ? item.ui.trim() : '';
       const display = typeof item.name === 'string' ? item.name.trim() : '';
-      if (!system || !code || !display || !sources.includes(source)) continue;
+      if (!system || !code || !display || !sources.includes(source) || !isUsableSourceCode(source, code)) continue;
       candidates.push({ source, system, code, display });
       if (candidates.length >= limit) break;
     }
