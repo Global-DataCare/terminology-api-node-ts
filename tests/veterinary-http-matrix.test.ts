@@ -44,7 +44,7 @@ test('enforces the complete member and non-member veterinary candidate matrix', 
   for (const country of ['CA', 'MX'] as const) {
     for (const [resourceType, field] of cases) {
       context = { resourceType, country };
-      const coordinates = new URLSearchParams({ sector: 'animal-care', jurisdiction: country, resourceType, field });
+      const coordinates = new URLSearchParams({ fhirVersion: 'R4', sector: 'animal-care', jurisdiction: country, resourceType, field });
       const response = await fetch(`${base}/capabilities?${coordinates}`, { headers });
       assert.equal(response.status, 200);
       const document = await response.json() as { data: Array<{ attributes: { sources: Array<{ id: string }> } }> };

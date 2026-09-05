@@ -1,6 +1,6 @@
 {
   "name": "terminology-api-node-ts",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Product-neutral UMLS terminology candidate API",
   "license": "Apache-2.0",

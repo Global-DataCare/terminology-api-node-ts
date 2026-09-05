@@ -25,11 +25,12 @@ test('returns field-level capabilities for all veterinary creation use cases', (
 
   for (const [resourceType, field, defaultSource] of cases) {
     const capability = terminologyCapabilities({
-      sector: 'animal-care', jurisdiction: 'CA-BC', resourceType, field,
+      fhirVersion: 'R4', sector: 'animal-care', jurisdiction: 'CA-BC', resourceType, field,
     })[0];
     assert(capability);
     assert.equal(capability.id, field);
     assert.equal(capability.attributes.defaultSource, defaultSource);
+    assert.equal(capability.attributes.fhirVersion, 'R4');
     assert.equal(capability.attributes.flatClaims.code.startsWith(`${resourceType}.`), true);
     assert.equal(capability.attributes.flatClaims.display.endsWith('-display'), true);
   }

@@ -63,6 +63,7 @@ test('live: IPS text yields usable LOINC and ICD-10 candidates through UMLS', as
   ];
   for (const candidateCase of cases) {
     const query = new URLSearchParams({
+      fhirVersion: 'R4',
       text: candidateCase.text!, language: 'en', sector: 'health-care', jurisdiction: 'CA-BC',
       resourceType: candidateCase.resourceType, field: candidateCase.field, source: candidateCase.source, limit: '50',
     });
@@ -86,6 +87,7 @@ test('live: IPS text yields usable LOINC and ICD-10 candidates through UMLS', as
     field: 'Condition.code', source: 'SNOMEDCT_VET', system: 'http://snomed.info/sct',
   }]) {
     const query = new URLSearchParams({
+      fhirVersion: 'R4',
       text: candidateCase.text, language: 'en', sector: candidateCase.sector, jurisdiction: 'CA-BC',
       resourceType: candidateCase.resourceType, field: candidateCase.field, source: candidateCase.source, limit: '50',
     });
