@@ -1,5 +1,5 @@
+// Flow contract: reuse shared test fixtures and canonical types; do not introduce duplicated literals.
 /**
- * Flow contract:
  * 1. A portal BFF calls GET /v1/terminology/candidates with its bearer credential.
  * 2. The API validates the bounded text, locale, systems and result limit.
  * 3. Successful responses use the JSON:API media type and the historic code-to-label attributes shape.
@@ -8,7 +8,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { once } from 'node:events';
-import { createTerminologyServer } from '../src/http-api.ts';
+import { createTerminologyServer } from '../dist/http-api.js';
+import { TerminologySourceScopes } from '../dist/veterinary-use-case-policy.js';
 
 test('serves an authenticated JSON:API candidate response', async (t) => {
   let calls = 0;
@@ -36,7 +37,7 @@ test('serves an authenticated JSON:API candidate response', async (t) => {
   const address = server.address();
   assert(address && typeof address === 'object');
 
-  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?text=fiebre&language=es-ES&system=http%3A%2F%2Floinc.org&limit=10`, {
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?text=fiebre&language=es-ES&sector=animal-care&jurisdiction=CA-BC&resourceType=Observation&field=Observation.code&limit=10`, {
     headers: { authorization: 'Bearer portal-secret' },
   });
 
@@ -55,6 +56,41 @@ test('serves an authenticated JSON:API candidate response', async (t) => {
   assert.equal(calls, 1);
 });
 
+test('publishes field capabilities and rejects a source outside the jurisdiction policy', async (t) => {
+  let searchInput: Record<string, unknown> | undefined;
+  const server = createTerminologyServer({
+    serviceToken: 'portal-secret',
+    candidateService: {
+      search: async (input) => {
+        searchInput = input as Record<string, unknown>;
+        return { jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: input.language } };
+      },
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}/v1/terminology`;
+  const headers = { authorization: 'Bearer portal-secret' };
+
+  const capabilities = await fetch(`${base}/capabilities?sector=animal-care&jurisdiction=MX&resourceType=AllergyIntolerance&field=AllergyIntolerance.code`, { headers });
+  assert.equal(capabilities.status, 200);
+  const capabilityDocument = await capabilities.json() as { data: Array<{ attributes: { sources: Array<{ id: string }> } }> };
+  assert.deepEqual(capabilityDocument.data[0]?.attributes.sources.map(({ id }) => id), [
+    TerminologySourceScopes.SnomedGps, TerminologySourceScopes.AtcVet,
+  ]);
+
+  const forbidden = await fetch(`${base}/candidates?text=allergy&language=en&sector=animal-care&jurisdiction=MX&resourceType=AllergyIntolerance&field=AllergyIntolerance.code&source=${TerminologySourceScopes.SnomedVeterinary}`, { headers });
+  assert.equal(forbidden.status, 400);
+
+  const allowed = await fetch(`${base}/candidates?text=allergy&language=en&sector=animal-care&jurisdiction=MX&resourceType=AllergyIntolerance&field=AllergyIntolerance.code&source=${TerminologySourceScopes.SnomedGps}`, { headers });
+  assert.equal(allowed.status, 200);
+  assert.deepEqual(searchInput?.sources, [TerminologySourceScopes.SnomedGps]);
+  assert.deepEqual(searchInput?.systems, ['http://snomed.info/sct']);
+});
+
 test('rejects unauthorized and overlong clinical text before UMLS', async (t) => {
   let calls = 0;
   const server = createTerminologyServer({
@@ -68,10 +104,11 @@ test('rejects unauthorized and overlong clinical text before UMLS', async (t) =>
   assert(address && typeof address === 'object');
   const base = `http://127.0.0.1:${address.port}/v1/terminology/candidates`;
 
-  const unauthorized = await fetch(`${base}?text=fever&language=en`);
+  const context = '&sector=animal-care&jurisdiction=CA-BC&resourceType=Condition&field=Condition.code';
+  const unauthorized = await fetch(`${base}?text=fever&language=en${context}`);
   assert.equal(unauthorized.status, 401);
 
-  const invalid = await fetch(`${base}?text=${'a'.repeat(161)}&language=en`, {
+  const invalid = await fetch(`${base}?text=${'a'.repeat(161)}&language=en${context}`, {
     headers: { authorization: 'Bearer portal-secret' },
   });
   assert.equal(invalid.status, 400);

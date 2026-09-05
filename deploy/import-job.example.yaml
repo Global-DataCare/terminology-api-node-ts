@@ -3,16 +3,31 @@ kind: Job
 metadata:
   generateName: terminology-import-
 spec:
+  backoffLimit: 0
   template:
     spec:
       restartPolicy: Never
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
         fsGroup: 1000
       containers:
         - name: importer
           image: TERMINOLOGY_IMAGE_BY_DIGEST
-          command: [node, dist/cli.js, import, /imports/primary-document.json]
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              cd /imports
+              sha256sum -c SHA256SUMS
+              expected_catalogs=$(awk '{print $2}' SHA256SUMS | sort)
+              actual_catalogs=$(printf '%s\n' catalogs/*.json | sort)
+              test "$expected_catalogs" = "$actual_catalogs"
+              for catalog in catalogs/*.json; do
+                test -f "$catalog"
+                node /app/dist/cli.js import "$catalog"
+              done
           env:
             - { name: TERMINOLOGY_CATALOG_DIR, value: /var/lib/terminology/catalogs }
           volumeMounts:
@@ -26,4 +41,4 @@ spec:
         - name: catalogs
           persistentVolumeClaim: { claimName: terminology-catalogs }
         - name: import
-          configMap: { name: terminology-import }
+          persistentVolumeClaim: { claimName: terminology-import }

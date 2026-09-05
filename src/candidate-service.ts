@@ -67,7 +67,7 @@ export class CandidateService {
         configurable: true,
         writable: true,
       });
-      resource.languages.add(local?.language ?? 'und');
+      resource.languages.add(local?.language ?? candidate.language ?? 'und');
       count += 1;
     }
 

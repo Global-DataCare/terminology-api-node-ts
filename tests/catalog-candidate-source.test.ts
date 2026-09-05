@@ -1,0 +1,58 @@
+// Flow contract: reuse shared test fixtures and canonical types; do not introduce duplicated literals.
+/**
+ * 1. Imported GPS and veterinary-extension catalogs may share the SNOMED system URI.
+ * 2. A query searches only the explicitly governed source scopes and requested language.
+ * 3. A non-member policy can therefore return GPS without leaking veterinary-extension terms.
+ * 4. Matching returns candidates only; human review remains mandatory outside the service.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CatalogCandidateSource } from '../src/catalog-candidate-source.ts';
+import { TerminologySourceScopes, TerminologySystems } from '../src/veterinary-use-case-policy.ts';
+
+test('separates GPS from the veterinary extension even though both use the SNOMED URI', async () => {
+  const source = new CatalogCandidateSource([{
+    language: 'en',
+    data: [{
+      id: TerminologySystems.SnomedCt,
+      attributes: { '386661006': 'Fever' },
+      meta: { source: TerminologySourceScopes.SnomedGps, license: 'https://creativecommons.org/licenses/by/4.0/' },
+    }, {
+      id: TerminologySystems.SnomedCt,
+      attributes: { '1084391000119109': 'Veterinary allergy finding' },
+      meta: { source: TerminologySourceScopes.SnomedVeterinary, license: 'licensed' },
+    }],
+  }]);
+
+  const global = await source.search({
+    text: 'fever', language: 'en', systems: [TerminologySystems.SnomedCt],
+    sources: [TerminologySourceScopes.SnomedGps], limit: 10,
+  });
+  assert.deepEqual(global.map(({ source: candidateSource, code }) => [candidateSource, code]), [
+    [TerminologySourceScopes.SnomedGps, '386661006'],
+  ]);
+  assert.deepEqual(await source.search({
+    text: 'veterinary allergy', language: 'en', systems: [TerminologySystems.SnomedCt],
+    sources: [TerminologySourceScopes.SnomedGps], limit: 10,
+  }), []);
+});
+
+test('searches an imported reviewed language label without changing code identity', async () => {
+  const source = new CatalogCandidateSource([{
+    language: 'es',
+    data: [{
+      id: TerminologySystems.SnomedCt,
+      attributes: { '386661006': 'Fiebre' },
+      meta: { source: TerminologySourceScopes.SnomedGps, license: 'reviewed-language-package' },
+    }],
+  }]);
+  assert.deepEqual(await source.search({
+    text: 'fiebre', language: 'es-ES', sources: [TerminologySourceScopes.SnomedGps], limit: 10,
+  }), [{
+    source: TerminologySourceScopes.SnomedGps,
+    system: TerminologySystems.SnomedCt,
+    code: '386661006',
+    display: 'Fiebre',
+    language: 'es',
+  }]);
+});

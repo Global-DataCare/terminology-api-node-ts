@@ -1,5 +1,7 @@
 import { CandidateService } from './candidate-service.js';
+import { CatalogCandidateSource } from './catalog-candidate-source.js';
 import { loadCatalogDirectory } from './catalog-store.js';
+import { CompositeCandidateSource } from './composite-candidate-source.js';
 import { createTerminologyServer } from './http-api.js';
 import { UmlsClient } from './umls-client.js';
 
@@ -14,8 +16,12 @@ const source = new UmlsClient({
   apiKey,
   ...(process.env.UMLS_BASE_URL ? { baseUrl: process.env.UMLS_BASE_URL } : {}),
 });
+const candidateSource = new CompositeCandidateSource([
+  new CatalogCandidateSource(catalogs),
+  source,
+]);
 const server = createTerminologyServer({
-  candidateService: new CandidateService(source, catalogs),
+  candidateService: new CandidateService(candidateSource, catalogs),
   ...(process.env.TERMINOLOGY_SERVICE_TOKEN
     ? { serviceToken: process.env.TERMINOLOGY_SERVICE_TOKEN }
     : {}),

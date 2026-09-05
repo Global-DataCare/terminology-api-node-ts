@@ -9,6 +9,7 @@ const DEFAULT_SYSTEM_SOURCES: Readonly<Record<string, readonly string[]>> = {
   'http://hl7.org/fhir/sid/icd-10-cm': ['ICD10CM'],
   'http://www.nlm.nih.gov/research/umls/rxnorm': ['RXNORM'],
   'http://unitsofmeasure.org': ['UCUM'],
+  'http://www.whocc.no/atc': ['ATC'],
 };
 
 type UmlsSearchResult = Readonly<{
@@ -65,6 +66,13 @@ export class UmlsClient implements CandidateSource {
 
   public async search(input: CandidateSearchInput): Promise<readonly TerminologyCandidate[]> {
     const sources = this.#resolveSources(input.systems);
+    const requestedSources = input.sources?.length
+      ? new Set(input.sources)
+      : undefined;
+    const governedSources = requestedSources
+      ? sources.filter((source) => requestedSources.has(source))
+      : sources;
+    if (governedSources.length === 0) return [];
     const url = new URL('search/current', this.#baseUrl);
     url.searchParams.set('string', input.text);
     url.searchParams.set('returnIdType', 'code');
@@ -73,7 +81,7 @@ export class UmlsClient implements CandidateSource {
     url.searchParams.set('includeObsolete', 'false');
     url.searchParams.set('includeSuppressible', 'false');
     url.searchParams.set('pageSize', '200');
-    url.searchParams.set('sabs', sources.join(','));
+    url.searchParams.set('sabs', governedSources.join(','));
     url.searchParams.set('apiKey', this.#apiKey);
 
     const response = await this.#fetch(url, { headers: { accept: 'application/json' } });
@@ -87,7 +95,7 @@ export class UmlsClient implements CandidateSource {
       const system = this.#sourceSystems.get(source);
       const code = typeof item.ui === 'string' ? item.ui.trim() : '';
       const display = typeof item.name === 'string' ? item.name.trim() : '';
-      if (!system || !code || !display || !sources.includes(source) || !isUsableSourceCode(source, code)) continue;
+      if (!system || !code || !display || !governedSources.includes(source) || !isUsableSourceCode(source, code)) continue;
       candidates.push({ source, system, code, display });
       if (candidates.length >= limit) break;
     }

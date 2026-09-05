@@ -1,3 +1,4 @@
+// Flow contract: reuse shared test fixtures and canonical types; do not introduce duplicated literals.
 /**
  * Complete live E2E journey:
  * 1. Read the canonical IPS all-sections fixture and select its exact Body weight
@@ -7,7 +8,7 @@
  * 3. Submit each fixture display as text through the authenticated HTTP endpoint,
  *    constrained respectively to LOINC and ICD-10.
  * 4. Cross the live NLM UMLS boundary and receive JSON:API resources containing
- *    LOINC 29463-7 and ICD-10 I10 as candidates.
+ *    LOINC 29463-7, ICD-10 I10, WHO ATC and SNOMED veterinary candidates.
  * Authorization invariant: neither the UMLS key nor an unauthenticated request
  * can cross the public terminology boundary.
  * Persistence invariant: neither queries nor candidate documents are persisted;
@@ -17,9 +18,9 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { CandidateService } from '../src/candidate-service.ts';
-import { createTerminologyServer } from '../src/http-api.ts';
-import { UmlsClient } from '../src/umls-client.ts';
+import { CandidateService } from '../dist/candidate-service.js';
+import { createTerminologyServer } from '../dist/http-api.js';
+import { UmlsClient } from '../dist/umls-client.js';
 
 type Coding = { system?: string; code?: string; display?: string };
 
@@ -57,12 +58,13 @@ test('live: IPS text yields usable LOINC and ICD-10 candidates through UMLS', as
   const endpoint = `http://127.0.0.1:${address.port}/v1/terminology/candidates`;
 
   const cases = [
-    { text: weight.display, system: 'http://loinc.org', expected: '29463-7' },
-    { text: hypertension.display, system: 'http://hl7.org/fhir/sid/icd-10', expected: 'I10' },
+    { text: weight.display, system: 'http://loinc.org', source: 'LNC', resourceType: 'Observation', field: 'Observation.code', expected: '29463-7' },
+    { text: hypertension.display, system: 'http://hl7.org/fhir/sid/icd-10', source: 'ICD10', resourceType: 'Condition', field: 'Condition.code', expected: 'I10' },
   ];
   for (const candidateCase of cases) {
     const query = new URLSearchParams({
-      text: candidateCase.text!, language: 'en', system: candidateCase.system, limit: '50',
+      text: candidateCase.text!, language: 'en', sector: 'health-care', jurisdiction: 'CA-BC',
+      resourceType: candidateCase.resourceType, field: candidateCase.field, source: candidateCase.source, limit: '50',
     });
     const response = await fetch(`${endpoint}?${query}`, {
       headers: { authorization: 'Bearer live-portal-token' },
@@ -74,5 +76,25 @@ test('live: IPS text yields usable LOINC and ICD-10 candidates through UMLS', as
     const resource = document.data.find(({ id }: { id: string }) => id === candidateCase.system);
     assert(resource, `Missing ${candidateCase.system} resource`);
     assert.equal(typeof resource.attributes[candidateCase.expected], 'string');
+  }
+
+  for (const candidateCase of [{
+    text: 'penicillin', sector: 'health-care', resourceType: 'AllergyIntolerance',
+    field: 'AllergyIntolerance.code', source: 'ATC', system: 'http://www.whocc.no/atc',
+  }, {
+    text: 'canine distemper', sector: 'animal-care', resourceType: 'Condition',
+    field: 'Condition.code', source: 'SNOMEDCT_VET', system: 'http://snomed.info/sct',
+  }]) {
+    const query = new URLSearchParams({
+      text: candidateCase.text, language: 'en', sector: candidateCase.sector, jurisdiction: 'CA-BC',
+      resourceType: candidateCase.resourceType, field: candidateCase.field, source: candidateCase.source, limit: '50',
+    });
+    const response = await fetch(`${endpoint}?${query}`, { headers: { authorization: 'Bearer live-portal-token' } });
+    assert.equal(response.status, 200);
+    const document = await response.json();
+    const resource = document.data.find(({ id }: { id: string }) => id === candidateCase.system);
+    assert(resource, `Missing ${candidateCase.source} live resource`);
+    assert.equal(resource.meta.sources.includes(candidateCase.source), true);
+    assert.equal(Object.keys(resource.attributes).length > 0, true);
   }
 });

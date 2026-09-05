@@ -1,5 +1,5 @@
+// Flow contract: reuse shared test fixtures and canonical types; do not introduce duplicated literals.
 /**
- * Flow contract:
  * 1. A server-side caller supplies a bounded clinical phrase and allowed systems.
  * 2. UMLS returns source codes; reviewed local catalogs may replace their labels.
  * 3. The service groups candidates by canonical system in JSON:API resources.
@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CandidateService } from '../src/candidate-service.ts';
+import { CatalogCandidateSource } from '../src/catalog-candidate-source.ts';
 
 test('groups UMLS candidates in JSON:API resources and applies reviewed translations', async () => {
   const service = new CandidateService({
@@ -45,6 +46,23 @@ test('groups UMLS candidates in JSON:API resources and applies reviewed translat
     }],
     meta: { count: 2, language: 'es-ES' },
   });
+});
+
+test('reports the language asserted by an imported global fragment', async () => {
+  const service = new CandidateService(new CatalogCandidateSource([{
+    language: 'en-US',
+    data: [{
+      id: 'http://snomed.info/sct',
+      attributes: { '386661006': 'Fever' },
+      meta: { source: 'SNOMED_GPS', license: 'https://creativecommons.org/licenses/by/4.0/' },
+    }],
+  }]));
+
+  const response = await service.search({
+    text: 'fever', language: 'en', sources: ['SNOMED_GPS'], limit: 10,
+  });
+  assert.equal(response.data[0]?.meta.language, 'en');
+  assert.deepEqual(response.data[0]?.meta.sources, ['SNOMED_GPS']);
 });
 
 test('deduplicates system and code while preserving the first UMLS ranking', async () => {
