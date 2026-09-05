@@ -1,5 +1,5 @@
+// Flow contract: reuse shared test fixtures and canonical types; do not introduce duplicated literals.
 /**
- * Flow contract:
  * 1. The service maps canonical coding-system URIs to configured UMLS source abbreviations.
  * 2. It sends the API key only to the configured NLM endpoint.
  * 3. It requests source codes and converts the UMLS result without changing code identity.
@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { UmlsClient, UmlsUpstreamError } from '../src/umls-client.ts';
+import { TerminologySourceScopes, TerminologySystems } from '../src/veterinary-use-case-policy.ts';
 
 test('searches UMLS source codes for the requested canonical systems', async () => {
   let requested: URL | undefined;
@@ -39,6 +40,29 @@ test('searches UMLS source codes for the requested canonical systems', async () 
     code: '8310-5',
     display: 'Body temperature',
   }]);
+});
+
+test('queries only the licensed veterinary source and never substitutes full SNOMED for GPS', async () => {
+  const requested: URL[] = [];
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    fetch: async (input) => {
+      requested.push(new URL(String(input)));
+      return Response.json({ result: { results: [] } });
+    },
+  });
+
+  assert.deepEqual(await client.search({
+    text: 'allergy', language: 'en', systems: [TerminologySystems.SnomedCt],
+    sources: [TerminologySourceScopes.SnomedGps],
+  }), []);
+  assert.equal(requested.length, 0);
+
+  await client.search({
+    text: 'allergy', language: 'en', systems: [TerminologySystems.SnomedCt],
+    sources: [TerminologySourceScopes.SnomedVeterinary],
+  });
+  assert.equal(requested[0]?.searchParams.get('sabs'), TerminologySourceScopes.SnomedVeterinary);
 });
 
 test('does not disclose the UMLS API key when the upstream rejects a request', async () => {

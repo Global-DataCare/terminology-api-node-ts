@@ -1,0 +1,169 @@
+import {
+  TerminologySourceScopes,
+  TerminologySystems,
+  humanCandidatePolicy,
+  veterinaryCandidatePolicy,
+  type TerminologySourceScope,
+  type VeterinaryTerminologyUseCase,
+} from './veterinary-use-case-policy.js';
+
+export const VeterinaryTerminologyFields = Object.freeze({
+  ConditionCode: 'Condition.code',
+  ConditionSeverity: 'Condition.severity',
+  ProcedureCode: 'Procedure.code',
+  ProcedureReasonCode: 'Procedure.reasonCode',
+  DiagnosticReportCode: 'DiagnosticReport.code',
+  ObservationCode: 'Observation.code',
+  ObservationComponentCode: 'Observation.component.code',
+  ObservationValueCodeableConcept: 'Observation.valueCodeableConcept',
+  AllergyIntoleranceCode: 'AllergyIntolerance.code',
+  AllergyReactionManifestation: 'AllergyIntolerance.reaction.manifestation',
+  ImmunizationVaccineCode: 'Immunization.vaccineCode',
+  ImmunizationReasonCode: 'Immunization.reasonCode',
+  ImmunizationTargetDisease: 'Immunization.protocolApplied.targetDisease',
+  ImmunizationSite: 'Immunization.site',
+} as const);
+
+type FlatClaimProjection = Readonly<{ code: string; text: string; display: string }>;
+
+type FieldProfile = Readonly<{
+  resourceType: VeterinaryTerminologyUseCase;
+  field: string;
+  defaultSource: TerminologySourceScope;
+  sources(useCaseSources: readonly TerminologySourceScope[], countryCode: string): readonly TerminologySourceScope[];
+  flatClaims?: FlatClaimProjection;
+}>;
+
+const snomedOnly = (sources: readonly TerminologySourceScope[]) => sources.filter(
+  (source) => source === TerminologySourceScopes.SnomedGps
+    || source === TerminologySourceScopes.SnomedCt
+    || source === TerminologySourceScopes.SnomedVeterinary,
+);
+
+const FIELD_PROFILES: readonly FieldProfile[] = Object.freeze([
+  primary('Condition', VeterinaryTerminologyFields.ConditionCode, TerminologySourceScopes.SnomedGps, {
+    code: 'Condition.code', text: 'Condition.code-text', display: 'Condition.code-display',
+  }),
+  field('Condition', VeterinaryTerminologyFields.ConditionSeverity, TerminologySourceScopes.SnomedGps, snomedOnly),
+  primary('Procedure', VeterinaryTerminologyFields.ProcedureCode, TerminologySourceScopes.SnomedGps, {
+    code: 'Procedure.code', text: 'Procedure.code-text', display: 'Procedure.code-display',
+  }),
+  field('Procedure', VeterinaryTerminologyFields.ProcedureReasonCode, TerminologySourceScopes.SnomedGps, snomedOnly),
+  primary('DiagnosticReport', VeterinaryTerminologyFields.DiagnosticReportCode, TerminologySourceScopes.Loinc, {
+    code: 'DiagnosticReport.code', text: 'DiagnosticReport.code-text', display: 'DiagnosticReport.code-display',
+  }),
+  primary('Observation', VeterinaryTerminologyFields.ObservationCode, TerminologySourceScopes.Loinc, {
+    code: 'Observation.code', text: 'Observation.code-text', display: 'Observation.code-display',
+  }),
+  field('Observation', VeterinaryTerminologyFields.ObservationComponentCode, TerminologySourceScopes.Loinc,
+    (sources) => sources),
+  field('Observation', VeterinaryTerminologyFields.ObservationValueCodeableConcept, TerminologySourceScopes.SnomedGps,
+    (_sources, countryCode) => veterinaryCandidatePolicy('Procedure', countryCode).sources),
+  primary('AllergyIntolerance', VeterinaryTerminologyFields.AllergyIntoleranceCode, TerminologySourceScopes.SnomedGps, {
+    code: 'AllergyIntolerance.code', text: 'AllergyIntolerance.code-text', display: 'AllergyIntolerance.code-display',
+  }),
+  field('AllergyIntolerance', VeterinaryTerminologyFields.AllergyReactionManifestation, TerminologySourceScopes.SnomedGps,
+    snomedOnly),
+  primary('Immunization', VeterinaryTerminologyFields.ImmunizationVaccineCode, TerminologySourceScopes.AtcVet, {
+    code: 'Immunization.vaccine-code', text: 'Immunization.vaccine-code-text', display: 'Immunization.vaccine-code-display',
+  }),
+  field('Immunization', VeterinaryTerminologyFields.ImmunizationReasonCode, TerminologySourceScopes.SnomedGps, snomedOnly),
+  field('Immunization', VeterinaryTerminologyFields.ImmunizationTargetDisease, TerminologySourceScopes.SnomedGps, snomedOnly),
+  field('Immunization', VeterinaryTerminologyFields.ImmunizationSite, TerminologySourceScopes.SnomedGps, snomedOnly),
+]);
+
+const SOURCE_SYSTEM: Readonly<Record<TerminologySourceScope, string>> = Object.freeze({
+  [TerminologySourceScopes.Loinc]: TerminologySystems.Loinc,
+  [TerminologySourceScopes.SnomedGps]: TerminologySystems.SnomedCt,
+  [TerminologySourceScopes.SnomedCt]: TerminologySystems.SnomedCt,
+  [TerminologySourceScopes.SnomedVeterinary]: TerminologySystems.SnomedCt,
+  [TerminologySourceScopes.Icd10]: TerminologySystems.Icd10,
+  [TerminologySourceScopes.AtcVet]: TerminologySystems.AtcVet,
+  [TerminologySourceScopes.Atc]: TerminologySystems.Atc,
+});
+
+export type TerminologyCapabilityResource = Readonly<{
+  type: 'terminology-capability';
+  id: string;
+  attributes: Readonly<{
+    sector: string;
+    jurisdiction: string;
+    resourceType: VeterinaryTerminologyUseCase;
+    elementPath: string;
+    flatClaims?: FlatClaimProjection;
+    defaultSource: TerminologySourceScope;
+    sources: readonly Readonly<{
+      id: TerminologySourceScope;
+      system: string;
+      availability: 'hosted' | 'catalog';
+      globallyUsable: boolean;
+    }>[];
+  }>;
+}>;
+
+/** Returns only terminology-bearing fields supported for the sector and jurisdiction. */
+export function terminologyCapabilities(input: Readonly<{
+  sector: string;
+  jurisdiction: string;
+  resourceType?: string;
+  field?: string;
+}>): readonly TerminologyCapabilityResource[] {
+  const sector = input.sector.trim().toLowerCase();
+  const animalSector = sector.startsWith('animal-');
+  const humanSector = sector.startsWith('health-');
+  if (!animalSector && !humanSector) throw new Error('unsupported_terminology_sector');
+  const jurisdiction = input.jurisdiction.trim().toUpperCase();
+  const country = jurisdiction.split('-')[0] ?? '';
+  if (!/^[A-Z]{2}$/.test(country)) throw new Error('invalid_terminology_jurisdiction');
+
+  return FIELD_PROFILES
+    .filter((profile) => !input.resourceType || profile.resourceType === input.resourceType)
+    .filter((profile) => !input.field || profile.field === input.field)
+    .map((profile) => {
+      const policySources = (animalSector ? veterinaryCandidatePolicy : humanCandidatePolicy)(profile.resourceType, country).sources;
+      const sources = profile.sources(policySources, country).map((source) => ({
+        id: source,
+        system: SOURCE_SYSTEM[source],
+        availability: source === TerminologySourceScopes.Loinc
+          || source === TerminologySourceScopes.Icd10
+          || source === TerminologySourceScopes.Atc
+          || source === TerminologySourceScopes.SnomedVeterinary ? 'hosted' as const : 'catalog' as const,
+        globallyUsable: source !== TerminologySourceScopes.SnomedVeterinary
+          && source !== TerminologySourceScopes.SnomedCt,
+      }));
+      return {
+        type: 'terminology-capability' as const,
+        id: profile.field,
+        attributes: {
+          sector,
+          jurisdiction,
+          resourceType: profile.resourceType,
+          elementPath: profile.field,
+          ...(profile.flatClaims ? { flatClaims: profile.flatClaims } : {}),
+          defaultSource: humanSector && profile.resourceType === 'Immunization'
+            ? TerminologySourceScopes.Atc
+            : profile.defaultSource,
+          sources,
+        },
+      };
+    });
+}
+
+function primary(
+  resourceType: VeterinaryTerminologyUseCase,
+  fieldName: string,
+  defaultSource: TerminologySourceScope,
+  flatClaims: FlatClaimProjection,
+): FieldProfile {
+  return field(resourceType, fieldName, defaultSource, (sources) => sources, flatClaims);
+}
+
+function field(
+  resourceType: VeterinaryTerminologyUseCase,
+  fieldName: string,
+  defaultSource: TerminologySourceScope,
+  sources: FieldProfile['sources'],
+  flatClaims?: FlatClaimProjection,
+): FieldProfile {
+  return { resourceType, field: fieldName, defaultSource, sources, ...(flatClaims ? { flatClaims } : {}) };
+}

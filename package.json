@@ -1,6 +1,6 @@
 {
   "name": "terminology-api-node-ts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Product-neutral UMLS terminology candidate API",
   "license": "Apache-2.0",
@@ -11,9 +11,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test tests/*.test.ts",
-    "test:e2e:live": "node --test tests/*.live.e2e.ts",
-    "test:e2e:live:file": "node scripts/run-live-e2e-from-credential-file.mjs",
+    "test": "npm run build && node --test tests/*.test.ts",
+    "test:e2e:live": "npm run build && node --test tests/*.live.e2e.ts",
+    "test:e2e:live:file": "npm run build && node scripts/run-live-e2e-from-credential-file.mjs",
     "check": "npm run typecheck && npm test && npm run build",
     "start": "node dist/index.js",
     "dev": "node --watch src/index.ts",

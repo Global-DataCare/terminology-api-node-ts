@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Terminology Candidate API
-  version: 0.1.0
-  description: Server-side adapter for NLM UMLS candidate discovery with reviewed local catalog labels.
+  version: 0.2.0
+  description: Jurisdiction-aware terminology capabilities and candidate discovery backed by hosted UMLS and reviewed local catalogs.
 paths:
   /health:
     get:
@@ -10,6 +10,25 @@ paths:
       responses:
         '200':
           description: Process is ready to accept HTTP requests.
+  /v1/terminology/capabilities:
+    get:
+      operationId: getTerminologyCapabilities
+      security:
+        - serviceBearer: []
+      parameters:
+        - $ref: '#/components/parameters/Sector'
+        - $ref: '#/components/parameters/Jurisdiction'
+        - $ref: '#/components/parameters/ResourceTypeOptional'
+        - $ref: '#/components/parameters/FieldOptional'
+      responses:
+        '200':
+          description: Allowed source scopes and defaults for terminology-bearing FHIR fields.
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: '#/components/schemas/CapabilityDocument'
+        '400': { description: Invalid or unsupported sector, jurisdiction, resource type or field }
+        '401': { description: Missing or invalid service bearer token }
   /v1/terminology/candidates:
     get:
       operationId: searchTerminologyCandidates
@@ -24,11 +43,15 @@ paths:
           in: query
           required: true
           schema: { type: string, examples: [en, es-ES] }
-        - name: system
+        - $ref: '#/components/parameters/Sector'
+        - $ref: '#/components/parameters/Jurisdiction'
+        - $ref: '#/components/parameters/ResourceType'
+        - $ref: '#/components/parameters/Field'
+        - name: source
           in: query
           required: false
-          description: Repeat for every coding system allowed by the concrete form field.
-          schema: { type: array, items: { type: string, format: uri } }
+          description: Repeat for selected source scopes returned by the capability endpoint; omission uses the field default.
+          schema: { type: array, items: { type: string } }
           style: form
           explode: true
         - name: limit
@@ -45,11 +68,88 @@ paths:
         '401': { description: Missing or invalid service bearer token }
         '502': { description: UMLS upstream failure }
 components:
+  parameters:
+    Sector:
+      name: sector
+      in: query
+      required: true
+      schema: { type: string, examples: [animal-care, health-care] }
+    Jurisdiction:
+      name: jurisdiction
+      in: query
+      required: true
+      description: ISO 3166-1 alpha-2 country, optionally followed by a subdivision such as CA-BC.
+      schema: { type: string, examples: [CA-BC, ES] }
+    ResourceType:
+      name: resourceType
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/SupportedResourceType' }
+    ResourceTypeOptional:
+      name: resourceType
+      in: query
+      required: false
+      schema: { $ref: '#/components/schemas/SupportedResourceType' }
+    Field:
+      name: field
+      in: query
+      required: true
+      schema: { type: string, examples: [Observation.code, Immunization.vaccineCode] }
+    FieldOptional:
+      name: field
+      in: query
+      required: false
+      schema: { type: string }
   securitySchemes:
     serviceBearer:
       type: http
       scheme: bearer
   schemas:
+    SupportedResourceType:
+      type: string
+      enum: [Condition, Procedure, DiagnosticReport, Observation, AllergyIntolerance, Immunization]
+    CapabilityDocument:
+      type: object
+      required: [jsonapi, data, meta]
+      properties:
+        jsonapi:
+          type: object
+          properties: { version: { const: '1.1' } }
+          required: [version]
+        data:
+          type: array
+          items:
+            type: object
+            required: [type, id, attributes]
+            properties:
+              type: { const: terminology-capability }
+              id: { type: string }
+              attributes:
+                type: object
+                required: [sector, jurisdiction, resourceType, elementPath, defaultSource, sources]
+                properties:
+                  sector: { type: string }
+                  jurisdiction: { type: string }
+                  resourceType: { $ref: '#/components/schemas/SupportedResourceType' }
+                  elementPath: { type: string }
+                  flatClaims:
+                    type: object
+                    properties: { code: { type: string }, text: { type: string }, display: { type: string } }
+                    required: [code, text, display]
+                  defaultSource: { type: string }
+                  sources:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, system, availability, globallyUsable]
+                      properties:
+                        id: { type: string }
+                        system: { type: string, format: uri }
+                        availability: { enum: [hosted, catalog] }
+                        globallyUsable: { type: boolean }
+        meta:
+          type: object
+          required: [count, sector, jurisdiction]
     CandidateDocument:
       type: object
       required: [jsonapi, data, meta]

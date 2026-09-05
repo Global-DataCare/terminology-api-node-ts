@@ -29,14 +29,33 @@ information in `meta`.
 }
 ```
 
-## Candidate contract
+## Capability and candidate contracts
 
-`GET /v1/terminology/candidates` accepts `text`, `language`, repeated `system`
-and `limit` (1 to 50). A concrete portal field must send only the systems it
-accepts. UMLS discovers source codes; a reviewed local catalog can replace only
-the label for the exact same `system|code`. The service never translates or
-guesses a code. `meta.language` is `und` when a UMLS label has no reviewed local
-language assertion, and `mul` when one resource mixes label languages.
+`GET /v1/terminology/capabilities` accepts `sector`, `jurisdiction` and optional
+`resourceType` and `field`. It returns the allowed source scopes, default source,
+FHIR element path and known flat-claim projection for each supported field.
+The distinction between source and coding system is deliberate: GPS, full
+SNOMED CT and the veterinary extension share `http://snomed.info/sct`, but have
+different content and territorial rights. A portal must never infer permission
+from that URI alone.
+
+`GET /v1/terminology/candidates` accepts `text`, `language`, `sector`,
+`jurisdiction`, `resourceType`, `field`, repeated `source` and `limit` (1 to
+50). The server derives systems from the field capability and rejects source
+escalation. If `source` is omitted it applies the field default. Professional
+UIs may offer only the returned sources; individual UIs may silently use the
+default. UMLS discovers hosted source codes; reviewed local catalogs provide
+catalog-scoped results. The service never translates or guesses a code.
+`meta.language` is `und` when a UMLS label has no reviewed local language
+assertion, and `mul` when one resource mixes label languages.
+
+Current defaults use LOINC for report and observation codes, GPS for globally
+usable clinical concepts, ICD-10 as an additional condition classification,
+WHO ATC for human vaccines/allergy products and WHO ATCvet for veterinary
+vaccines/allergy products. Full SNOMED CT and its veterinary extension are
+returned only where jurisdiction policy permits them. The GPS is globally
+available but intentionally omits relationships and hierarchies; its official
+content and limitations are documented by [SNOMED International](https://www.snomed.org/gps).
 
 UMLS contains concept names in many languages, but coverage is source-specific:
 it is not a general-purpose machine translator. A local label is used only when
@@ -81,6 +100,10 @@ npm run build
 TERMINOLOGY_CATALOG_DIR=/var/lib/terminology/catalogs \
   node dist/cli.js import /imports/primary-document.json
 ```
+
+GPS alone is not a translation source. Additional languages must come from an
+official, reviewed language edition or another licensed source with provenance;
+machine-translated terminology must not be presented as an official term.
 
 The same command works through `kubectl exec`, but the repeatable Kubernetes
 path is `deploy/import-job.example.yaml`: run a short-lived Job with the same

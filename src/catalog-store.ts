@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import type { TerminologyCatalogDocument } from './contracts.js';
 
 const FORBIDDEN_ATTRIBUTE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const PROVENANCE_REQUIRED_SOURCES = new Set(['SNOMED_GPS', 'SNOMED_CT', 'SNOMEDCT_VET', 'ATCVET', 'ATC']);
 
 function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -25,6 +26,13 @@ function validateCatalog(value: unknown): TerminologyCatalogDocument {
         throw new Error('Catalog attributes must contain safe code-to-display strings');
       }
     }
+    const metadata = resource.meta && typeof resource.meta === 'object'
+      ? resource.meta as Record<string, unknown>
+      : undefined;
+    if (typeof metadata?.source === 'string' && PROVENANCE_REQUIRED_SOURCES.has(metadata.source)
+      && !nonEmptyString(metadata.license)) {
+      throw new Error(`Catalog source ${metadata.source} requires license provenance`);
+    }
   }
   return value as TerminologyCatalogDocument;
 }
@@ -38,11 +46,21 @@ export async function importCatalogFile(
   catalogDirectory: string,
 ): Promise<Readonly<{ fileName: string; termCount: number }>> {
   const raw = await readFile(sourceFile, 'utf8');
-  const catalog = validateCatalog(JSON.parse(raw));
+  return storeCatalog(JSON.parse(raw), catalogDirectory);
+}
+
+export async function storeCatalog(
+  catalogValue: unknown,
+  catalogDirectory: string,
+): Promise<Readonly<{ fileName: string; termCount: number }>> {
+  const catalog = validateCatalog(catalogValue);
   const version = typeof catalog.meta?.versionId === 'string'
     ? catalog.meta.versionId
     : catalog.version ?? 'current';
-  const fileName = `${safeFilePart(catalog.language!)}--${safeFilePart(version)}.json`;
+  const source = catalog.data.length === 1 && typeof catalog.data[0]?.meta?.source === 'string'
+    ? `--${safeFilePart(catalog.data[0].meta.source)}`
+    : '';
+  const fileName = `${safeFilePart(catalog.language!)}${source}--${safeFilePart(version)}.json`;
   await mkdir(catalogDirectory, { recursive: true });
   const temporary = join(catalogDirectory, `.${fileName}.${process.pid}.tmp`);
   const target = join(catalogDirectory, fileName);

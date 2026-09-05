@@ -1,5 +1,5 @@
+// Flow contract: reuse shared test fixtures and canonical types; do not introduce duplicated literals.
 /**
- * Flow contract:
  * 1. An operator mounts a JSON:API terminology document in a Kubernetes Job or API pod.
  * 2. The CLI validates every system, code and display before changing the catalog store.
  * 3. A valid document is written atomically under the configured persistent catalog directory.
@@ -44,5 +44,22 @@ test('rejects unsafe attribute keys and does not create a catalog', async () => 
   await writeFile(source, '{"language":"es","data":[{"id":"http://loinc.org","attributes":{"__proto__":"unsafe"}}]}');
 
   await assert.rejects(importCatalogFile(source, catalogDirectory), /attributes/);
+  assert.deepEqual(await loadCatalogDirectory(catalogDirectory), []);
+});
+
+test('requires explicit license provenance for GPS, veterinary SNOMED and ATCvet catalogs', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'terminology-catalog-'));
+  const source = join(root, 'input.json');
+  const catalogDirectory = join(root, 'catalogs');
+  await writeFile(source, JSON.stringify({
+    language: 'en',
+    data: [{
+      id: 'http://www.whocc.no/atcvet',
+      attributes: { QI07AD: 'Live viral vaccines for dogs' },
+      meta: { source: 'ATCVET' },
+    }],
+  }));
+
+  await assert.rejects(importCatalogFile(source, catalogDirectory), /license provenance/);
   assert.deepEqual(await loadCatalogDirectory(catalogDirectory), []);
 });

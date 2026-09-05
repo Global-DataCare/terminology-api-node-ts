@@ -18,6 +18,8 @@ export type CandidateSearchInput = Readonly<{
   text: string;
   language: string;
   systems?: readonly string[];
+  /** Exact source scopes selected by the governed use-case policy. */
+  sources?: readonly string[];
   limit?: number;
 }>;
 
@@ -26,6 +28,7 @@ export type TerminologyCandidate = Readonly<{
   system: string;
   code: string;
   display: string;
+  language?: string;
 }>;
 
 export interface CandidateSource {
