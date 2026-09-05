@@ -31,15 +31,17 @@ information in `meta`.
 
 ## Capability and candidate contracts
 
-`GET /v1/terminology/capabilities` accepts `sector`, `jurisdiction` and optional
-`resourceType` and `field`. It returns the allowed source scopes, default source,
+`GET /v1/terminology/capabilities` requires `fhirVersion`, `sector` and
+`jurisdiction`, and accepts optional `resourceType` and `field`. The current
+implemented profile is explicitly `R4`; unsupported versions fail closed. It
+returns the allowed source scopes, default source,
 FHIR element path and known flat-claim projection for each supported field.
 The distinction between source and coding system is deliberate: GPS, full
 SNOMED CT and the veterinary extension share `http://snomed.info/sct`, but have
 different content and territorial rights. A portal must never infer permission
 from that URI alone.
 
-`GET /v1/terminology/candidates` accepts `text`, `language`, `sector`,
+`GET /v1/terminology/candidates` accepts `text`, `language`, `fhirVersion`, `sector`,
 `jurisdiction`, `resourceType`, `field`, repeated `source` and `limit` (1 to
 50). The server derives systems from the field capability and rejects source
 escalation. If `source` is omitted it applies the field default. Professional

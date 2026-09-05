@@ -52,15 +52,18 @@ function parseInput(url: URL): CandidateSearchInput {
 
 function parseCapabilityInput(url: URL, requireField: boolean) {
   const sector = (url.searchParams.get('sector') ?? '').trim();
+  const fhirVersion = (url.searchParams.get('fhirVersion') ?? '').trim();
   const jurisdiction = (url.searchParams.get('jurisdiction') ?? '').trim();
   const resourceType = (url.searchParams.get('resourceType') ?? '').trim();
   const field = (url.searchParams.get('field') ?? '').trim();
   if (!sector) throw new Error('sector is required');
+  if (!fhirVersion) throw new Error('fhirVersion is required');
   if (!jurisdiction) throw new Error('jurisdiction is required');
   if (requireField && !resourceType) throw new Error('resourceType is required');
   if (requireField && !field) throw new Error('field is required');
   return {
     sector,
+    fhirVersion,
     jurisdiction,
     ...(resourceType ? { resourceType } : {}),
     ...(field ? { field } : {}),

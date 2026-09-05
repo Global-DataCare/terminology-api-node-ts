@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Terminology Candidate API
-  version: 0.2.0
+  version: 0.2.1
   description: Jurisdiction-aware terminology capabilities and candidate discovery backed by hosted UMLS and reviewed local catalogs.
 paths:
   /health:
@@ -16,6 +16,7 @@ paths:
       security:
         - serviceBearer: []
       parameters:
+        - $ref: '#/components/parameters/FhirVersion'
         - $ref: '#/components/parameters/Sector'
         - $ref: '#/components/parameters/Jurisdiction'
         - $ref: '#/components/parameters/ResourceTypeOptional'
@@ -43,6 +44,7 @@ paths:
           in: query
           required: true
           schema: { type: string, examples: [en, es-ES] }
+        - $ref: '#/components/parameters/FhirVersion'
         - $ref: '#/components/parameters/Sector'
         - $ref: '#/components/parameters/Jurisdiction'
         - $ref: '#/components/parameters/ResourceType'
@@ -69,6 +71,12 @@ paths:
         '502': { description: UMLS upstream failure }
 components:
   parameters:
+    FhirVersion:
+      name: fhirVersion
+      in: query
+      required: true
+      description: Exact FHIR contract used by resource and element paths; only R4 is implemented currently.
+      schema: { type: string, enum: [R4] }
     Sector:
       name: sector
       in: query
@@ -126,8 +134,9 @@ components:
               id: { type: string }
               attributes:
                 type: object
-                required: [sector, jurisdiction, resourceType, elementPath, defaultSource, sources]
+                required: [fhirVersion, sector, jurisdiction, resourceType, elementPath, defaultSource, sources]
                 properties:
+                  fhirVersion: { type: string, enum: [R4] }
                   sector: { type: string }
                   jurisdiction: { type: string }
                   resourceType: { $ref: '#/components/schemas/SupportedResourceType' }

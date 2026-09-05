@@ -37,7 +37,7 @@ test('serves an authenticated JSON:API candidate response', async (t) => {
   const address = server.address();
   assert(address && typeof address === 'object');
 
-  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?text=fiebre&language=es-ES&sector=animal-care&jurisdiction=CA-BC&resourceType=Observation&field=Observation.code&limit=10`, {
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?text=fiebre&language=es-ES&fhirVersion=R4&sector=animal-care&jurisdiction=CA-BC&resourceType=Observation&field=Observation.code&limit=10`, {
     headers: { authorization: 'Bearer portal-secret' },
   });
 
@@ -75,17 +75,17 @@ test('publishes field capabilities and rejects a source outside the jurisdiction
   const base = `http://127.0.0.1:${address.port}/v1/terminology`;
   const headers = { authorization: 'Bearer portal-secret' };
 
-  const capabilities = await fetch(`${base}/capabilities?sector=animal-care&jurisdiction=MX&resourceType=AllergyIntolerance&field=AllergyIntolerance.code`, { headers });
+  const capabilities = await fetch(`${base}/capabilities?fhirVersion=R4&sector=animal-care&jurisdiction=MX&resourceType=AllergyIntolerance&field=AllergyIntolerance.code`, { headers });
   assert.equal(capabilities.status, 200);
   const capabilityDocument = await capabilities.json() as { data: Array<{ attributes: { sources: Array<{ id: string }> } }> };
   assert.deepEqual(capabilityDocument.data[0]?.attributes.sources.map(({ id }) => id), [
     TerminologySourceScopes.SnomedGps, TerminologySourceScopes.AtcVet,
   ]);
 
-  const forbidden = await fetch(`${base}/candidates?text=allergy&language=en&sector=animal-care&jurisdiction=MX&resourceType=AllergyIntolerance&field=AllergyIntolerance.code&source=${TerminologySourceScopes.SnomedVeterinary}`, { headers });
+  const forbidden = await fetch(`${base}/candidates?text=allergy&language=en&fhirVersion=R4&sector=animal-care&jurisdiction=MX&resourceType=AllergyIntolerance&field=AllergyIntolerance.code&source=${TerminologySourceScopes.SnomedVeterinary}`, { headers });
   assert.equal(forbidden.status, 400);
 
-  const allowed = await fetch(`${base}/candidates?text=allergy&language=en&sector=animal-care&jurisdiction=MX&resourceType=AllergyIntolerance&field=AllergyIntolerance.code&source=${TerminologySourceScopes.SnomedGps}`, { headers });
+  const allowed = await fetch(`${base}/candidates?text=allergy&language=en&fhirVersion=R4&sector=animal-care&jurisdiction=MX&resourceType=AllergyIntolerance&field=AllergyIntolerance.code&source=${TerminologySourceScopes.SnomedGps}`, { headers });
   assert.equal(allowed.status, 200);
   assert.deepEqual(searchInput?.sources, [TerminologySourceScopes.SnomedGps]);
   assert.deepEqual(searchInput?.systems, ['http://snomed.info/sct']);
@@ -104,7 +104,7 @@ test('rejects unauthorized and overlong clinical text before UMLS', async (t) =>
   assert(address && typeof address === 'object');
   const base = `http://127.0.0.1:${address.port}/v1/terminology/candidates`;
 
-  const context = '&sector=animal-care&jurisdiction=CA-BC&resourceType=Condition&field=Condition.code';
+  const context = '&fhirVersion=R4&sector=animal-care&jurisdiction=CA-BC&resourceType=Condition&field=Condition.code';
   const unauthorized = await fetch(`${base}?text=fever&language=en${context}`);
   assert.equal(unauthorized.status, 401);
 

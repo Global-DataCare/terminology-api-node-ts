@@ -88,6 +88,7 @@ export type TerminologyCapabilityResource = Readonly<{
   attributes: Readonly<{
     sector: string;
     jurisdiction: string;
+    fhirVersion: 'R4';
     resourceType: VeterinaryTerminologyUseCase;
     elementPath: string;
     flatClaims?: FlatClaimProjection;
@@ -103,12 +104,15 @@ export type TerminologyCapabilityResource = Readonly<{
 
 /** Returns only terminology-bearing fields supported for the sector and jurisdiction. */
 export function terminologyCapabilities(input: Readonly<{
+  fhirVersion?: string;
   sector: string;
   jurisdiction: string;
   resourceType?: string;
   field?: string;
 }>): readonly TerminologyCapabilityResource[] {
   const sector = input.sector.trim().toLowerCase();
+  const fhirVersion = (input.fhirVersion ?? 'R4').trim().toUpperCase();
+  if (fhirVersion !== 'R4') throw new Error('unsupported_fhir_version');
   const animalSector = sector.startsWith('animal-');
   const humanSector = sector.startsWith('health-');
   if (!animalSector && !humanSector) throw new Error('unsupported_terminology_sector');
@@ -137,6 +141,7 @@ export function terminologyCapabilities(input: Readonly<{
         attributes: {
           sector,
           jurisdiction,
+          fhirVersion,
           resourceType: profile.resourceType,
           elementPath: profile.field,
           ...(profile.flatClaims ? { flatClaims: profile.flatClaims } : {}),
