@@ -2,3 +2,14 @@
 
 ## Unreleased
 
+- Search every terminology source allowed for the requested FHIR field when a
+  caller does not narrow the source list explicitly.
+- Resolve the governed `SNOMED_CT` scope to the UMLS English or Spanish hosted
+  edition while keeping GPS and ATCvet as separately imported catalog scopes.
+- Add de-identified workbook-derived candidate fixtures and deterministic plus
+  live UMLS tests for unambiguous and ambiguous clinical phrases.
+- Make the credential-file runner execute every live E2E test while keeping the
+  UMLS API key out of command arguments and test output.
+
+## 0.2.1 - 2026-09-05
+

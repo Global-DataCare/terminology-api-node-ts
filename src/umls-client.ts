@@ -66,12 +66,7 @@ export class UmlsClient implements CandidateSource {
 
   public async search(input: CandidateSearchInput): Promise<readonly TerminologyCandidate[]> {
     const sources = this.#resolveSources(input.systems);
-    const requestedSources = input.sources?.length
-      ? new Set(input.sources)
-      : undefined;
-    const governedSources = requestedSources
-      ? sources.filter((source) => requestedSources.has(source))
-      : sources;
+    const governedSources = this.#governedHostedSources(sources, input.sources, input.language);
     if (governedSources.length === 0) return [];
     const url = new URL('search/current', this.#baseUrl);
     url.searchParams.set('string', input.text);
@@ -107,5 +102,27 @@ export class UmlsClient implements CandidateSource {
     const sources = [...new Set(requested.flatMap((system) => this.#systemSources[system] ?? []))];
     if (sources.length === 0) throw new Error('No supported terminology system was requested');
     return sources;
+  }
+
+  #governedHostedSources(
+    availableSources: readonly string[],
+    requestedScopes: readonly string[] | undefined,
+    language: string,
+  ): string[] {
+    if (!requestedScopes?.length) return [...availableSources];
+    const resolved: string[] = [];
+    for (const scope of requestedScopes) {
+      if (availableSources.includes(scope)) {
+        resolved.push(scope);
+        continue;
+      }
+      if (scope === 'SNOMED_CT') {
+        const languageCode = language.trim().toLowerCase().split('-')[0];
+        const edition = languageCode === 'es' ? 'SCTSPA' : 'SNOMEDCT_US';
+        if (availableSources.includes(edition)) resolved.push(edition);
+      }
+      // SNOMED_GPS and ATCVET are local catalog scopes, not UMLS SAB names.
+    }
+    return [...new Set(resolved)];
   }
 }

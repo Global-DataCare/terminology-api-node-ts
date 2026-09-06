@@ -1,0 +1,118 @@
+{
+  "meta": {
+    "purpose": "De-identified clinical phrases sampled from the seven workbook sheets for deterministic and live candidate-resolution tests.",
+    "displayLanguage": "en",
+    "containsSubjectIdentifiers": false
+  },
+  "data": [
+    {
+      "id": "veterinary-autoimmune-hemolytic-anemia",
+      "text": "ANEMIA HEMOLITICA AUTOIMUNE",
+      "lookupTextEnglish": "autoimmune hemolytic anemia",
+      "sector": "animal-care",
+      "resourceType": "Condition",
+      "field": "Condition.code",
+      "ambiguityExpected": false,
+      "acceptableCandidates": [
+        { "system": "http://snomed.info/sct", "code": "413603009", "display": "Autoimmune hemolytic anemia" }
+      ]
+    },
+    {
+      "id": "veterinary-gastroenteritis",
+      "text": "GASTROENTERITIS",
+      "lookupTextEnglish": "gastroenteritis",
+      "sector": "animal-care",
+      "resourceType": "Condition",
+      "field": "Condition.code",
+      "ambiguityExpected": false,
+      "acceptableCandidates": [
+        { "system": "http://snomed.info/sct", "code": "25374005", "display": "Gastroenteritis" }
+      ]
+    },
+    {
+      "id": "veterinary-otitis-unspecified",
+      "text": "OTITIS",
+      "lookupTextEnglish": "otitis",
+      "sector": "animal-care",
+      "resourceType": "Condition",
+      "field": "Condition.code",
+      "ambiguityExpected": true,
+      "acceptableCandidates": [
+        { "system": "http://snomed.info/sct", "code": "65363002", "display": "Otitis media" },
+        { "system": "http://snomed.info/sct", "code": "3135009", "display": "Otitis externa" }
+      ]
+    },
+    {
+      "id": "veterinary-corneal-ulcer",
+      "text": "ULCERA CORNEAL",
+      "lookupTextEnglish": "corneal ulcer",
+      "sector": "animal-care",
+      "resourceType": "Condition",
+      "field": "Condition.code",
+      "ambiguityExpected": false,
+      "acceptableCandidates": [
+        { "system": "http://snomed.info/sct", "code": "91514001", "display": "Corneal ulcer" }
+      ]
+    },
+    {
+      "id": "veterinary-conjunctivitis",
+      "text": "CONJUNTIVITIS",
+      "lookupTextEnglish": "conjunctivitis",
+      "sector": "animal-care",
+      "resourceType": "Condition",
+      "field": "Condition.code",
+      "ambiguityExpected": false,
+      "acceptableCandidates": [
+        { "system": "http://snomed.info/sct", "code": "9826008", "display": "Conjunctivitis" }
+      ]
+    },
+    {
+      "id": "dental-interproximal-caries",
+      "text": "Caries interproximal",
+      "lookupTextEnglish": "dental caries",
+      "sector": "health-care",
+      "resourceType": "Condition",
+      "field": "Condition.code",
+      "ambiguityExpected": false,
+      "acceptableCandidates": [
+        { "system": "http://snomed.info/sct", "code": "80967001", "display": "Dental caries" }
+      ]
+    },
+    {
+      "id": "dental-moderate-periodontitis",
+      "text": "Periodontitis moderada",
+      "lookupTextEnglish": "periodontitis",
+      "sector": "health-care",
+      "resourceType": "Condition",
+      "field": "Condition.code",
+      "ambiguityExpected": false,
+      "acceptableCandidates": [
+        { "system": "http://snomed.info/sct", "code": "41565005", "display": "Periodontitis" }
+      ]
+    },
+    {
+      "id": "human-eczema",
+      "text": "ENFERMERIA-eccema",
+      "lookupTextEnglish": "eczema",
+      "sector": "health-care",
+      "resourceType": "Condition",
+      "field": "Condition.code",
+      "ambiguityExpected": false,
+      "acceptableCandidates": [
+        { "system": "http://snomed.info/sct", "code": "43116000", "display": "Eczema" }
+      ]
+    },
+    {
+      "id": "human-recurrent-otitis-media",
+      "text": "OTORRINOLARINGOLOGIA -OTITIS MEDIA RECURRENTE",
+      "lookupTextEnglish": "recurrent otitis media",
+      "sector": "health-care",
+      "resourceType": "Condition",
+      "field": "Condition.code",
+      "ambiguityExpected": false,
+      "acceptableCandidates": [
+        { "system": "http://snomed.info/sct", "code": "1078250000", "display": "Recurrent otitis media" }
+      ]
+    }
+  ]
+}

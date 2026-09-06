@@ -91,6 +91,35 @@ test('publishes field capabilities and rejects a source outside the jurisdiction
   assert.deepEqual(searchInput?.systems, ['http://snomed.info/sct']);
 });
 
+test('searches every available source when the caller does not narrow the source list', async (t) => {
+  let searchInput: Record<string, unknown> | undefined;
+  const server = createTerminologyServer({
+    serviceToken: 'portal-secret',
+    candidateService: {
+      search: async (input) => {
+        searchInput = input as Record<string, unknown>;
+        return { jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: input.language } };
+      },
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+
+  const query = new URLSearchParams({
+    text: 'otitis', language: 'es-ES', fhirVersion: 'R4', sector: 'animal-care',
+    jurisdiction: 'CA-BC', resourceType: 'Condition', field: 'Condition.code', limit: '20',
+  });
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?${query}`, {
+    headers: { authorization: 'Bearer portal-secret' },
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(searchInput?.sources, ['SNOMED_GPS', 'SNOMED_CT', 'SNOMEDCT_VET', 'ICD10']);
+});
+
 test('rejects unauthorized and overlong clinical text before UMLS', async (t) => {
   let calls = 0;
   const server = createTerminologyServer({

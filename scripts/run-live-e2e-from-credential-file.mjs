@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 
 const credentialFile = process.env.UMLS_CREDENTIAL_FILE?.trim();
@@ -11,7 +11,13 @@ const apiKey = contents
   .trim();
 if (!apiKey) throw new Error('The credential file does not contain an API KEY entry');
 
-const child = spawn(process.execPath, ['--test', 'tests/ips-candidates.live.e2e.ts'], {
+const liveTests = (await readdir(new URL('../tests/', import.meta.url)))
+  .filter((name) => name.endsWith('.live.e2e.ts'))
+  .sort()
+  .map((name) => `tests/${name}`);
+if (liveTests.length === 0) throw new Error('No live E2E tests were found');
+
+const child = spawn(process.execPath, ['--test', ...liveTests], {
   cwd: process.cwd(),
   env: { ...process.env, UMLS_API_KEY: apiKey },
   stdio: 'inherit',

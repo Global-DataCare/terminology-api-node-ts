@@ -8,6 +8,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { UmlsClient, UmlsUpstreamError } from '../src/umls-client.ts';
+
+test('maps the governed SNOMED_CT scope to the UMLS edition matching the requested language', async () => {
+  let requestedUrl = '';
+  const client = new UmlsClient({
+    apiKey: 'secret',
+    fetch: async (input) => {
+      requestedUrl = String(input);
+      return Response.json({ result: { results: [
+        { rootSource: 'SCTSPA', ui: '3135009', name: 'otitis externa' },
+      ] } });
+    },
+  });
+
+  const candidates = await client.search({
+    text: 'otitis', language: 'es-ES', systems: ['http://snomed.info/sct'], sources: ['SNOMED_CT'], limit: 10,
+  });
+
+  assert.match(requestedUrl, /sabs=SCTSPA/);
+  assert.deepEqual(candidates.map(({ code }) => code), ['3135009']);
+});
 import { TerminologySourceScopes, TerminologySystems } from '../src/veterinary-use-case-policy.ts';
 
 test('searches UMLS source codes for the requested canonical systems', async () => {

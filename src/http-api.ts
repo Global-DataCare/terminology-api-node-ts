@@ -44,7 +44,9 @@ function parseInput(url: URL): CandidateSearchInput {
   if (!capability) throw new Error('field is not supported for the resource type');
   const requestedSources = [...new Set(url.searchParams.getAll('source').map((value) => value.trim()).filter(Boolean))];
   const allowed = new Map<string, string>(capability.attributes.sources.map((source) => [source.id, source.system]));
-  const sources = requestedSources.length ? requestedSources : [capability.attributes.defaultSource];
+  const sources = requestedSources.length
+    ? requestedSources
+    : capability.attributes.sources.map((source) => source.id);
   if (sources.some((source) => !allowed.has(source))) throw new Error('source is not available for this sector and jurisdiction');
   const systems = [...new Set(sources.map((source) => allowed.get(source)!))];
   return { text, language, systems, sources, limit };
