@@ -1,0 +1,14 @@
+// Flow contract: reuse shared test fixtures and canonical types; do not introduce duplicated literals.
+// The immutable image runs as the numeric UID/GID used by the official Node image, so
+// Kubernetes can enforce runAsNonRoot before the container starts.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('declares a numeric non-root identity for the terminology container', async () => {
+  const deployment = await readFile(new URL('../deploy/kubernetes.yaml', import.meta.url), 'utf8');
+
+  assert.match(deployment, /runAsNonRoot:\s*true/);
+  assert.match(deployment, /runAsUser:\s*1000/);
+  assert.match(deployment, /runAsGroup:\s*1000/);
+});

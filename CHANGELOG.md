@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Declare the official Node image's numeric non-root UID and GID in the
+  Kubernetes pod security context so GKE can verify `runAsNonRoot` before
+  starting the container.
 - Search every terminology source allowed for the requested FHIR field when a
   caller does not narrow the source list explicitly.
 - Resolve the governed `SNOMED_CT` scope to the UMLS English or Spanish hosted
