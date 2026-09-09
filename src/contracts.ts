@@ -35,6 +35,24 @@ export interface CandidateSource {
   search(input: CandidateSearchInput): Promise<readonly TerminologyCandidate[]>;
 }
 
+export type ExactCodeLookupInput = Readonly<{
+  system: string;
+  code: string;
+  version?: string;
+  language: string;
+  sources?: readonly string[];
+}>;
+
+export type ExactCodeLabels = Readonly<{
+  system: string;
+  code: string;
+  version?: string;
+  text?: string;
+  display?: string;
+  textLanguage?: string;
+  displayLanguage?: 'en';
+}>;
+
 export type TerminologySystemResource = Readonly<{
   type: 'terminology-system';
   id: string;

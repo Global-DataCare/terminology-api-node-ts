@@ -78,3 +78,39 @@ test('deduplicates system and code while preserving the first UMLS ranking', asy
   assert.deepEqual(response.data[0]?.meta.sources, ['SNOMEDCT_US', 'SCTSPA']);
   assert.equal(response.meta.count, 1);
 });
+
+test('resolves an exact code to local text and international English display without guessing', () => {
+  const service = new CandidateService({ search: async () => [] }, [{
+    language: 'es',
+    data: [{
+      id: 'http://www.whocc.no/atcvet',
+      attributes: { QI07AA90: 'Vacuna antirrabica' },
+      meta: { source: 'ATCVET', license: 'reviewed-test-catalog' },
+    }],
+  }, {
+    language: 'en',
+    data: [{
+      id: 'http://www.whocc.no/atcvet',
+      attributes: { QI07AA90: 'Rabies vaccine' },
+      meta: { source: 'ATCVET', license: 'reviewed-test-catalog' },
+    }],
+  }]);
+
+  assert.deepEqual(service.lookup({
+    system: 'http://www.whocc.no/atcvet',
+    code: 'QI07AA90',
+    language: 'es-ES',
+  }), {
+    system: 'http://www.whocc.no/atcvet',
+    code: 'QI07AA90',
+    text: 'Vacuna antirrabica',
+    display: 'Rabies vaccine',
+    textLanguage: 'es',
+    displayLanguage: 'en',
+  });
+  assert.equal(service.lookup({
+    system: 'http://www.whocc.no/atcvet',
+    code: 'UNKNOWN',
+    language: 'es',
+  }), undefined);
+});

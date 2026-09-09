@@ -1,10 +1,11 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import type { CandidateSearchInput, TerminologyCandidateDocument } from './contracts.js';
+import type { CandidateSearchInput, ExactCodeLabels, ExactCodeLookupInput, TerminologyCandidateDocument } from './contracts.js';
 import { terminologyCapabilities } from './terminology-capabilities.js';
 
 type CandidateServiceLike = Readonly<{
   search(input: CandidateSearchInput): Promise<TerminologyCandidateDocument>;
+  lookup?(input: ExactCodeLookupInput): ExactCodeLabels | undefined;
 }>;
 
 type ApiOptions = Readonly<{
@@ -52,6 +53,23 @@ function parseInput(url: URL): CandidateSearchInput {
   return { text, language, systems, sources, limit };
 }
 
+function parseLookupInput(url: URL): ExactCodeLookupInput {
+  const system = (url.searchParams.get('system') ?? '').trim();
+  const code = (url.searchParams.get('code') ?? '').trim();
+  const version = (url.searchParams.get('version') ?? '').trim();
+  const language = (url.searchParams.get('language') ?? '').trim();
+  if (!system || !URL.canParse(system)) throw new Error('system must be an absolute URI');
+  if (!code || code.length > 160) throw new Error('code must contain between 1 and 160 characters');
+  if (!/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language)) throw new Error('language must be a valid BCP 47 language tag');
+  const [capability] = terminologyCapabilities(parseCapabilityInput(url, true));
+  if (!capability) throw new Error('field is not supported for the resource type');
+  const sources = capability.attributes.sources
+    .filter((source) => source.system === system)
+    .map((source) => source.id);
+  if (!sources.length) throw new Error('system is not available for this sector and jurisdiction');
+  return { system, code, language, sources, ...(version ? { version } : {}) };
+}
+
 function parseCapabilityInput(url: URL, requireField: boolean) {
   const sector = (url.searchParams.get('sector') ?? '').trim();
   const fhirVersion = (url.searchParams.get('fhirVersion') ?? '').trim();
@@ -80,6 +98,8 @@ function isQueryError(error: unknown): error is Error {
     || error.message.endsWith(' is required')
     || error.message.startsWith('source ')
     || error.message.startsWith('field ')
+    || error.message.startsWith('system ')
+    || error.message.startsWith('code ')
     || error.message.startsWith('unsupported_')
     || error.message.startsWith('invalid_');
 }
@@ -94,7 +114,8 @@ export function createTerminologyServer(options: ApiOptions) {
     }
     const isCapabilities = request.method === 'GET' && url.pathname === '/v1/terminology/capabilities';
     const isCandidates = request.method === 'GET' && url.pathname === '/v1/terminology/candidates';
-    if (!isCapabilities && !isCandidates) {
+    const isLabels = request.method === 'GET' && url.pathname === '/v1/terminology/labels';
+    if (!isCapabilities && !isCandidates && !isLabels) {
       send(response, 404, errorDocument('404', 'not_found', 'Route not found'));
       return;
     }
@@ -110,6 +131,21 @@ export function createTerminologyServer(options: ApiOptions) {
           jsonapi: { version: '1.1' },
           data,
           meta: { count: data.length, sector: input.sector, jurisdiction: input.jurisdiction },
+        });
+        return;
+      }
+      if (isLabels) {
+        if (!options.candidateService.lookup) throw new Error('exact_lookup_unavailable');
+        const input = parseLookupInput(url);
+        const labels = options.candidateService.lookup(input);
+        send(response, 200, {
+          jsonapi: { version: '1.1' },
+          data: labels ? {
+            type: 'terminology-label',
+            id: `${input.system}|${input.code}`,
+            attributes: labels,
+          } : null,
+          meta: { language: input.language, displayLanguage: 'en' },
         });
         return;
       }

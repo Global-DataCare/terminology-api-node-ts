@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Terminology Candidate API
-  version: 0.2.3
+  version: 0.2.4
   description: Jurisdiction-aware terminology capabilities and candidate discovery backed by hosted UMLS and reviewed local catalogs.
 paths:
   /health:
@@ -67,6 +67,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/CandidateDocument'
         '400': { description: Invalid query }
+        '401': { description: Missing or invalid service bearer token }
+  /v1/terminology/labels:
+    get:
+      operationId: getExactTerminologyLabels
+      description: Resolves reviewed local and English labels for an exact coding; never searches or guesses a code.
+      security:
+        - serviceBearer: []
+      parameters:
+        - name: system
+          in: query
+          required: true
+          schema: { type: string, format: uri }
+        - name: code
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 160 }
+        - name: version
+          in: query
+          required: false
+          schema: { type: string }
+        - name: language
+          in: query
+          required: true
+          schema: { type: string, examples: [en, es-ES] }
+        - $ref: '#/components/parameters/FhirVersion'
+        - $ref: '#/components/parameters/Sector'
+        - $ref: '#/components/parameters/Jurisdiction'
+        - $ref: '#/components/parameters/ResourceType'
+        - $ref: '#/components/parameters/Field'
+      responses:
+        '200':
+          description: Exact reviewed labels, or null data when none are available.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/ExactLabelDocument' }
+        '400': { description: Invalid or unauthorized coding context }
         '401': { description: Missing or invalid service bearer token }
         '502': { description: UMLS upstream failure }
 components:
@@ -191,3 +227,33 @@ components:
           properties:
             count: { type: integer, minimum: 0 }
             language: { type: string }
+    ExactLabelDocument:
+      type: object
+      required: [jsonapi, data, meta]
+      properties:
+        jsonapi:
+          type: object
+          properties: { version: { const: '1.1' } }
+          required: [version]
+        data:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [type, id, attributes]
+              properties:
+                type: { const: terminology-label }
+                id: { type: string }
+                attributes:
+                  type: object
+                  required: [system, code]
+                  properties:
+                    system: { type: string, format: uri }
+                    code: { type: string }
+                    version: { type: string }
+                    text: { type: string }
+                    display: { type: string }
+                    textLanguage: { type: string }
+                    displayLanguage: { const: en }
+        meta:
+          type: object
+          required: [language, displayLanguage]
