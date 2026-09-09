@@ -51,6 +51,14 @@ catalog-scoped results. The service never translates or guesses a code.
 `meta.language` is `und` when a UMLS label has no reviewed local language
 assertion, and `mul` when one resource mixes label languages.
 
+`GET /v1/terminology/labels` resolves only an exact `system` + `code` pair for
+an already selected coding. It applies the same `sector`, `jurisdiction`,
+`resourceType` and `field` policy, returns requested-language `text` and English
+`display` when reviewed catalogs contain them, and returns `data: null` when
+neither label exists. It never invokes fuzzy candidate search, translates a
+label, or invents a code. This is the read-side endpoint used after SHC proof
+verification; enrichment must not alter the signed FHIR Bundle.
+
 Current defaults use LOINC for report and observation codes, GPS for globally
 usable clinical concepts, ICD-10 as an additional condition classification,
 WHO ATC for human vaccines/allergy products and WHO ATCvet for veterinary

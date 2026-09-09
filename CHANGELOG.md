@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.2.4 - 2026-09-08
+
+- Add authenticated exact `system` + `code` label lookup for read-side Bundle
+  presentation, returning requested-language text and international English
+  display only from jurisdiction-authorized reviewed catalogs.
+- Keep exact lookup separate from fuzzy candidate discovery so verified SHC
+  payloads can be localized without changing their signed bytes or code identity.
 - Declare the official Node image's numeric non-root UID and GID in the
   Kubernetes pod security context so GKE can verify `runAsNonRoot` before
   starting the container.

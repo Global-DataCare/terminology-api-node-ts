@@ -1,6 +1,8 @@
 import type {
   CandidateSearchInput,
   CandidateSource,
+  ExactCodeLabels,
+  ExactCodeLookupInput,
   TerminologyCandidateDocument,
   TerminologyCatalogDocument,
 } from './contracts.js';
@@ -15,12 +17,12 @@ function languageCandidates(value: string): readonly string[] {
   return [...new Set([locale, base].filter(Boolean))];
 }
 
-type LocalLabel = Readonly<{ display: string; language: string }>;
+type LocalLabel = Readonly<{ display: string; language: string; source?: string }>;
 
 /** Resolves UMLS candidates and reviewed catalog labels without changing code identity. */
 export class CandidateService {
   readonly #source: CandidateSource;
-  readonly #labels = new Map<string, LocalLabel>();
+  readonly #labels = new Map<string, LocalLabel[]>();
 
   public constructor(
     source: CandidateSource,
@@ -31,9 +33,15 @@ export class CandidateService {
       const documentLanguage = normalizedLanguage(catalog.language);
       for (const resource of catalog.data) {
         const language = normalizedLanguage(resource.language) || documentLanguage;
+        const source = typeof resource.meta?.source === 'string' ? resource.meta.source : undefined;
         if (!language || !resource.id) continue;
         for (const [code, display] of Object.entries(resource.attributes)) {
-          if (code && display) this.#labels.set(this.#key(language, resource.id, code), { display, language });
+          if (code && display) {
+            const key = this.#key(language, resource.id, code);
+            const labels = this.#labels.get(key) ?? [];
+            labels.push({ display, language, ...(source ? { source } : {}) });
+            this.#labels.set(key, labels);
+          }
         }
       }
     }
@@ -60,7 +68,7 @@ export class CandidateService {
       if (identities.has(identity)) continue;
       identities.add(identity);
 
-      const local = this.#lookup(input.language, candidate.system, candidate.code);
+      const local = this.#lookup(input.language, candidate.system, candidate.code, [candidate.source]);
       Object.defineProperty(resource.attributes, candidate.code, {
         value: local?.display ?? candidate.display,
         enumerable: true,
@@ -86,9 +94,24 @@ export class CandidateService {
     };
   }
 
-  #lookup(language: string, system: string, code: string): LocalLabel | undefined {
+  /** Resolves reviewed labels for one exact code; it never performs text search or code inference. */
+  public lookup(input: ExactCodeLookupInput): ExactCodeLabels | undefined {
+    const text = this.#lookup(input.language, input.system, input.code, input.sources);
+    const display = this.#lookup('en', input.system, input.code, input.sources);
+    if (!text && !display) return undefined;
+    return {
+      system: input.system,
+      code: input.code,
+      ...(input.version ? { version: input.version } : {}),
+      ...(text ? { text: text.display, textLanguage: text.language } : {}),
+      ...(display ? { display: display.display, displayLanguage: 'en' as const } : {}),
+    };
+  }
+
+  #lookup(language: string, system: string, code: string, sources?: readonly string[]): LocalLabel | undefined {
     for (const candidate of languageCandidates(language)) {
-      const label = this.#labels.get(this.#key(candidate, system, code));
+      const labels = this.#labels.get(this.#key(candidate, system, code)) ?? [];
+      const label = labels.find((value) => !sources?.length || !value.source || sources.includes(value.source));
       if (label) return label;
     }
     return undefined;

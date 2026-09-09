@@ -56,6 +56,44 @@ test('serves an authenticated JSON:API candidate response', async (t) => {
   assert.equal(calls, 1);
 });
 
+test('serves exact local and English labels through the governed code lookup route', async (t) => {
+  let lookupInput: Record<string, unknown> | undefined;
+  const server = createTerminologyServer({
+    serviceToken: 'portal-secret',
+    candidateService: {
+      search: async () => ({ jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: 'es' } }),
+      lookup: (input) => {
+        lookupInput = input as Record<string, unknown>;
+        return {
+          system: input.system, code: input.code,
+          text: 'Vacuna antirrabica', display: 'Rabies vaccine',
+          textLanguage: 'es', displayLanguage: 'en',
+        };
+      },
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  const query = new URLSearchParams({
+    system: 'http://www.whocc.no/atcvet', code: 'QI07AA90', language: 'es-ES',
+    fhirVersion: 'R4', sector: 'animal-care', jurisdiction: 'CA-BC',
+    resourceType: 'Immunization', field: 'Immunization.vaccineCode',
+  });
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/labels?${query}`, {
+    headers: { authorization: 'Bearer portal-secret' },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(lookupInput, {
+    system: 'http://www.whocc.no/atcvet', code: 'QI07AA90', language: 'es-ES', sources: ['ATCVET'],
+  });
+  const body = await response.json() as { data: { attributes: Record<string, unknown> } };
+  assert.equal(body.data.attributes.text, 'Vacuna antirrabica');
+  assert.equal(body.data.attributes.display, 'Rabies vaccine');
+});
+
 test('publishes field capabilities and rejects a source outside the jurisdiction policy', async (t) => {
   let searchInput: Record<string, unknown> | undefined;
   const server = createTerminologyServer({
