@@ -1,0 +1,4 @@
+interface:
+  display_name: "Preserve Verified Bundle Reading"
+  short_description: "Keep proofs, labels, claims and IPS readers separate"
+  default_prompt: "Use $preserve-verified-bundle-reading to preserve the verified Bundle reading contract."
