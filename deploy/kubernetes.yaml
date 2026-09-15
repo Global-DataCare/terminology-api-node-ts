@@ -39,7 +39,7 @@ spec:
             - name: TERMINOLOGY_SERVICE_TOKEN
               valueFrom: { secretKeyRef: { name: terminology-api, key: service-token } }
             - name: REVIEWED_MAPPING_ENCRYPTION_KEY_BASE64
-              valueFrom: { secretKeyRef: { name: terminology-api, key: reviewed-mapping-encryption-key-base64 } }
+              valueFrom: { secretKeyRef: { name: terminology-reviewed-mappings, key: reviewed-mapping-encryption-key-base64 } }
           volumeMounts:
             - { name: catalogs, mountPath: /var/lib/terminology/catalogs }
           readinessProbe:
