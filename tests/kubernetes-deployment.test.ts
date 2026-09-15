@@ -11,4 +11,7 @@ test('declares a numeric non-root identity for the terminology container', async
   assert.match(deployment, /runAsNonRoot:\s*true/);
   assert.match(deployment, /runAsUser:\s*1000/);
   assert.match(deployment, /runAsGroup:\s*1000/);
+  assert.match(deployment, /REVIEWED_MAPPING_ENCRYPTION_KEY_BASE64/);
+  assert.match(deployment, /reviewed-mapping-encryption-key-base64/);
+  assert.match(deployment, /REVIEWED_MAPPING_FILE/);
 });

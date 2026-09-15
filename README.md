@@ -51,6 +51,24 @@ catalog-scoped results. The service never translates or guesses a code.
 `meta.language` is `und` when a UMLS label has no reviewed local language
 assertion, and `mul` when one resource mixes label languages.
 
+When the encrypted reviewed-mapping dataset contains a professionally approved
+exact match for the same normalized text, locale, sector, jurisdiction, FHIR
+resource and field, this endpoint returns it immediately with
+`meta.reviewedExact: true`. It does not call a catalog search, UMLS or an LLM.
+
+`POST /v1/terminology/reviews` appends the closed candidate set and selected
+code. Controller/member feedback remains `pending`; only a `professional`
+review carrying an opaque approval evidence reference may be `approved` and
+reused across channels. The selected code must be one of the supplied,
+jurisdiction-authorized candidates. `GET /v1/terminology/reviewed-match` exposes
+the same exact-match read without invoking broader candidate discovery.
+
+The normalized term is encrypted at rest with AES-256-GCM and its lookup key is
+a keyed HMAC. Reviewer identity and raw approval references are never stored;
+only reviewer kind and a keyed approval-evidence digest are retained. This is
+a terminology dataset, not companion memory, a clinical record or online model
+training. It has small disk/query/backup cost but requires no GPU.
+
 `GET /v1/terminology/labels` resolves only an exact `system` + `code` pair for
 an already selected coding. It applies the same `sector`, `jurisdiction`,
 `resourceType` and `field` policy, returns requested-language `text` and English
@@ -120,6 +138,11 @@ path is `deploy/import-job.example.yaml`: run a short-lived Job with the same
 immutable image and PVC. Restart the API Deployment after an import so every
 replica loads the same catalog snapshot. Do not bake licensed terminology data
 into the public image.
+
+Configure `REVIEWED_MAPPING_ENCRYPTION_KEY_BASE64` from exactly 32 random bytes
+held in the runtime secret manager and keep `REVIEWED_MAPPING_FILE` on the same
+persistent volume. Rotating this key requires an explicit decrypt/re-encrypt
+migration; replacing it directly makes historic mappings unreadable.
 
 ## Kubernetes
 

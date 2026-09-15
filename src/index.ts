@@ -3,6 +3,7 @@ import { CatalogCandidateSource } from './catalog-candidate-source.js';
 import { loadCatalogDirectory } from './catalog-store.js';
 import { CompositeCandidateSource } from './composite-candidate-source.js';
 import { createTerminologyServer } from './http-api.js';
+import { EncryptedFileReviewedMappingStore } from './reviewed-mapping-store.js';
 import { UmlsClient } from './umls-client.js';
 
 const apiKey = process.env.UMLS_API_KEY?.trim();
@@ -20,8 +21,16 @@ const candidateSource = new CompositeCandidateSource([
   new CatalogCandidateSource(catalogs),
   source,
 ]);
+const reviewedMappingKey = process.env.REVIEWED_MAPPING_ENCRYPTION_KEY_BASE64?.trim();
+const reviewedMappings = reviewedMappingKey
+  ? await EncryptedFileReviewedMappingStore.open({
+      file: process.env.REVIEWED_MAPPING_FILE?.trim() || `${catalogDirectory}/reviewed-mappings.jsonl`,
+      encryptionKey: Buffer.from(reviewedMappingKey, 'base64'),
+    })
+  : undefined;
 const server = createTerminologyServer({
   candidateService: new CandidateService(candidateSource, catalogs),
+  ...(reviewedMappings ? { reviewedMappings } : {}),
   ...(process.env.TERMINOLOGY_SERVICE_TOKEN
     ? { serviceToken: process.env.TERMINOLOGY_SERVICE_TOKEN }
     : {}),

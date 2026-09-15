@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.2.5 - 2026-09-15
+
+- Add a low-cost, append-only reviewed mapping dataset shared by every channel.
+- Encrypt normalized terms with AES-256-GCM and index them with keyed HMACs;
+  never persist reviewer identity or approval evidence in plaintext.
+- Let professionally approved exact matches bypass catalog, UMLS and model
+  inference while controller/member corrections remain pending.
+- Reject invented selections, out-of-policy terminology sources, contact-like
+  input and professional approval without an opaque attestation reference.
+
 ## 0.2.4 - 2026-09-08
 
 - Add authenticated exact `system` + `code` label lookup for read-side Bundle

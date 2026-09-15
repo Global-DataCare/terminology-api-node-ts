@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Terminology Candidate API
-  version: 0.2.4
+  version: 0.2.5
   description: Jurisdiction-aware terminology capabilities and candidate discovery backed by hosted UMLS and reviewed local catalogs.
 paths:
   /health:
@@ -105,6 +105,39 @@ paths:
         '400': { description: Invalid or unauthorized coding context }
         '401': { description: Missing or invalid service bearer token }
         '502': { description: UMLS upstream failure }
+  /v1/terminology/reviewed-match:
+    get:
+      operationId: getReviewedTerminologyMatch
+      description: Returns only a professionally approved exact mapping for the normalized term and complete governed context.
+      security:
+        - serviceBearer: []
+      parameters:
+        - { name: text, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 160 } }
+        - { name: language, in: query, required: true, schema: { type: string } }
+        - $ref: '#/components/parameters/FhirVersion'
+        - $ref: '#/components/parameters/Sector'
+        - $ref: '#/components/parameters/Jurisdiction'
+        - $ref: '#/components/parameters/ResourceType'
+        - $ref: '#/components/parameters/Field'
+      responses:
+        '200': { description: Approved exact match or null data }
+        '400': { description: Invalid or identifying term/context }
+        '401': { description: Missing or invalid service bearer token }
+  /v1/terminology/reviews:
+    post:
+      operationId: recordTerminologyReview
+      description: Appends an encrypted review event. Only a professional review with opaque approval evidence can become a shared approved mapping.
+      security:
+        - serviceBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TerminologyReviewInput' }
+      responses:
+        '201': { description: Review durably appended }
+        '400': { description: Invalid, identifying or policy-inconsistent review }
+        '401': { description: Missing or invalid service bearer token }
 components:
   parameters:
     FhirVersion:
@@ -149,6 +182,39 @@ components:
       type: http
       scheme: bearer
   schemas:
+    TerminologyReviewInput:
+      type: object
+      required: [text, language, fhirVersion, sector, jurisdiction, resourceType, field, candidates, chosen, reviewerKind, reviewState, terminologyVersion]
+      properties:
+        text: { type: string, minLength: 2, maxLength: 160, description: De-identified short term only }
+        language: { type: string }
+        fhirVersion: { type: string, enum: [R4] }
+        sector: { type: string }
+        jurisdiction: { type: string }
+        resourceType: { $ref: '#/components/schemas/SupportedResourceType' }
+        field: { type: string }
+        candidates:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [source, system, code, display]
+            properties:
+              source: { type: string }
+              system: { type: string, format: uri }
+              code: { type: string }
+              display: { type: string }
+        chosen:
+          type: object
+          required: [system, code]
+          properties:
+            system: { type: string, format: uri }
+            code: { type: string }
+        reviewerKind: { enum: [controller, member, professional] }
+        reviewState: { enum: [pending, approved] }
+        terminologyVersion: { type: string }
+        approvalEvidence: { type: string, description: Required for approved professional reviews; stored only as a keyed digest }
     SupportedResourceType:
       type: string
       enum: [Condition, Procedure, DiagnosticReport, Observation, AllergyIntolerance, Immunization]

@@ -1,6 +1,15 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import type { CandidateSearchInput, ExactCodeLabels, ExactCodeLookupInput, TerminologyCandidateDocument } from './contracts.js';
+import type {
+  CandidateSearchInput,
+  ExactCodeLabels,
+  ExactCodeLookupInput,
+  ReviewedMappingContext,
+  ReviewedMappingRecordInput,
+  ReviewedMappingStore,
+  TerminologyCandidate,
+  TerminologyCandidateDocument,
+} from './contracts.js';
 import { terminologyCapabilities } from './terminology-capabilities.js';
 
 type CandidateServiceLike = Readonly<{
@@ -11,6 +20,7 @@ type CandidateServiceLike = Readonly<{
 type ApiOptions = Readonly<{
   candidateService: CandidateServiceLike;
   serviceToken?: string;
+  reviewedMappings?: ReviewedMappingStore;
 }>;
 
 function authorized(request: IncomingMessage, serviceToken: string | undefined): boolean {
@@ -90,6 +100,73 @@ function parseCapabilityInput(url: URL, requireField: boolean) {
   };
 }
 
+function reviewedContext(value: Record<string, unknown>): ReviewedMappingContext {
+  const context = {
+    text: String(value.text ?? '').trim(), language: String(value.language ?? '').trim(),
+    fhirVersion: String(value.fhirVersion ?? '').trim(), sector: String(value.sector ?? '').trim(),
+    jurisdiction: String(value.jurisdiction ?? '').trim(), resourceType: String(value.resourceType ?? '').trim(),
+    field: String(value.field ?? '').trim(),
+  };
+  if (context.text.length < 2 || context.text.length > 160) throw new Error('text must contain between 2 and 160 characters');
+  if (!/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(context.language)) throw new Error('language must be a valid BCP 47 language tag');
+  const [capability] = terminologyCapabilities(context);
+  if (!capability) throw new Error('field is not supported for the resource type');
+  return context;
+}
+
+function parseReviewedQuery(url: URL): ReviewedMappingContext {
+  return reviewedContext(Object.fromEntries(url.searchParams.entries()));
+}
+
+async function readJsonObject(request: IncomingMessage): Promise<Record<string, unknown>> {
+  if (!/^application\/(?:json|vnd\.api\+json)(?:;|$)/i.test(request.headers['content-type'] ?? '')) {
+    throw new Error('content-type must be application/json');
+  }
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    bytes += buffer.length;
+    if (bytes > 32_768) throw new Error('review body must not exceed 32768 bytes');
+    chunks.push(buffer);
+  }
+  const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('review body must be a JSON object');
+  return parsed as Record<string, unknown>;
+}
+
+function parseReviewedRecord(value: Record<string, unknown>): ReviewedMappingRecordInput {
+  const context = reviewedContext(value);
+  if (!Array.isArray(value.candidates)) throw new Error('review candidates are required');
+  const candidates = value.candidates.map((candidateValue) => {
+    if (!candidateValue || typeof candidateValue !== 'object' || Array.isArray(candidateValue)) throw new Error('review candidate is invalid');
+    const candidate = candidateValue as Record<string, unknown>;
+    const parsed: TerminologyCandidate = {
+      source: String(candidate.source ?? '').trim(), system: String(candidate.system ?? '').trim(),
+      code: String(candidate.code ?? '').trim(), display: String(candidate.display ?? '').trim(),
+    };
+    if (!parsed.source || !parsed.system || !parsed.code || !parsed.display) throw new Error('review candidate is invalid');
+    return parsed;
+  });
+  const [capability] = terminologyCapabilities(context);
+  const allowed = new Set(capability!.attributes.sources.map((source) => `${source.id}\0${source.system}`));
+  if (candidates.some((candidate) => !allowed.has(`${candidate.source}\0${candidate.system}`))) {
+    throw new Error('review candidate is outside the governed source policy');
+  }
+  if (!value.chosen || typeof value.chosen !== 'object' || Array.isArray(value.chosen)) throw new Error('review chosen code is required');
+  const chosenValue = value.chosen as Record<string, unknown>;
+  const reviewerKind = String(value.reviewerKind ?? '') as ReviewedMappingRecordInput['reviewerKind'];
+  const reviewState = String(value.reviewState ?? '') as ReviewedMappingRecordInput['reviewState'];
+  if (!['controller', 'member', 'professional'].includes(reviewerKind)) throw new Error('reviewerKind is invalid');
+  if (!['pending', 'approved'].includes(reviewState)) throw new Error('reviewState is invalid');
+  return {
+    ...context, candidates,
+    chosen: { system: String(chosenValue.system ?? '').trim(), code: String(chosenValue.code ?? '').trim() },
+    reviewerKind, reviewState, terminologyVersion: String(value.terminologyVersion ?? '').trim(),
+    ...(typeof value.approvalEvidence === 'string' ? { approvalEvidence: value.approvalEvidence.trim() } : {}),
+  };
+}
+
 function isQueryError(error: unknown): error is Error {
   if (!(error instanceof Error)) return false;
   return error.message.startsWith('text ')
@@ -100,6 +177,11 @@ function isQueryError(error: unknown): error is Error {
     || error.message.startsWith('field ')
     || error.message.startsWith('system ')
     || error.message.startsWith('code ')
+    || error.message.startsWith('content-type ')
+    || error.message.startsWith('review ')
+    || error.message.startsWith('reviewed mapping ')
+    || error.message.startsWith('only a professional ')
+    || error.message.startsWith('chosen code ')
     || error.message.startsWith('unsupported_')
     || error.message.startsWith('invalid_');
 }
@@ -115,7 +197,9 @@ export function createTerminologyServer(options: ApiOptions) {
     const isCapabilities = request.method === 'GET' && url.pathname === '/v1/terminology/capabilities';
     const isCandidates = request.method === 'GET' && url.pathname === '/v1/terminology/candidates';
     const isLabels = request.method === 'GET' && url.pathname === '/v1/terminology/labels';
-    if (!isCapabilities && !isCandidates && !isLabels) {
+    const isReviewedMatch = request.method === 'GET' && url.pathname === '/v1/terminology/reviewed-match';
+    const isReview = request.method === 'POST' && url.pathname === '/v1/terminology/reviews';
+    if (!isCapabilities && !isCandidates && !isLabels && !isReviewedMatch && !isReview) {
       send(response, 404, errorDocument('404', 'not_found', 'Route not found'));
       return;
     }
@@ -124,6 +208,26 @@ export function createTerminologyServer(options: ApiOptions) {
       return;
     }
     try {
+      if (isReviewedMatch) {
+        if (!options.reviewedMappings) throw new Error('reviewed_mapping_store_unavailable');
+        const input = parseReviewedQuery(url);
+        const match = await options.reviewedMappings.findApproved(input);
+        send(response, 200, {
+          jsonapi: { version: '1.1' },
+          data: match ? { type: 'reviewed-terminology-match', id: `${match.system}|${match.code}`, attributes: match } : null,
+          meta: { language: input.language, exact: true },
+        });
+        return;
+      }
+      if (isReview) {
+        if (!options.reviewedMappings) throw new Error('reviewed_mapping_store_unavailable');
+        const result = await options.reviewedMappings.record(parseReviewedRecord(await readJsonObject(request)));
+        send(response, 201, {
+          jsonapi: { version: '1.1' },
+          data: { type: 'reviewed-terminology-review', id: result.id, attributes: { reviewState: result.reviewState } },
+        });
+        return;
+      }
       if (isCapabilities) {
         const input = parseCapabilityInput(url, false);
         const data = terminologyCapabilities(input);
@@ -150,6 +254,21 @@ export function createTerminologyServer(options: ApiOptions) {
         return;
       }
       const input = parseInput(url);
+      if (options.reviewedMappings) {
+        const match = await options.reviewedMappings.findApproved(parseReviewedQuery(url));
+        if (match) {
+          send(response, 200, {
+            jsonapi: { version: '1.1' },
+            data: [{
+              type: 'terminology-system', id: match.system,
+              attributes: { [match.code]: match.display },
+              meta: { language: input.language, sources: [match.source] },
+            }],
+            meta: { count: 1, language: input.language, reviewedExact: true },
+          });
+          return;
+        }
+      }
       send(response, 200, await options.candidateService.search(input));
     } catch (error) {
       if (isQueryError(error)) {

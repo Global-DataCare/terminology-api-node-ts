@@ -33,10 +33,13 @@ spec:
           env:
             - { name: PORT, value: '8080' }
             - { name: TERMINOLOGY_CATALOG_DIR, value: /var/lib/terminology/catalogs }
+            - { name: REVIEWED_MAPPING_FILE, value: /var/lib/terminology/catalogs/reviewed-mappings.jsonl }
             - name: UMLS_API_KEY
               valueFrom: { secretKeyRef: { name: terminology-api, key: umls-api-key } }
             - name: TERMINOLOGY_SERVICE_TOKEN
               valueFrom: { secretKeyRef: { name: terminology-api, key: service-token } }
+            - name: REVIEWED_MAPPING_ENCRYPTION_KEY_BASE64
+              valueFrom: { secretKeyRef: { name: terminology-api, key: reviewed-mapping-encryption-key-base64 } }
           volumeMounts:
             - { name: catalogs, mountPath: /var/lib/terminology/catalogs }
           readinessProbe:

@@ -35,6 +35,31 @@ export interface CandidateSource {
   search(input: CandidateSearchInput): Promise<readonly TerminologyCandidate[]>;
 }
 
+export type ReviewedMappingContext = Readonly<{
+  text: string;
+  language: string;
+  fhirVersion: string;
+  sector: string;
+  jurisdiction: string;
+  resourceType: string;
+  field: string;
+}>;
+
+export type ReviewedMappingRecordInput = ReviewedMappingContext & Readonly<{
+  candidates: readonly TerminologyCandidate[];
+  chosen: Readonly<{ system: string; code: string }>;
+  reviewerKind: 'controller' | 'member' | 'professional';
+  reviewState: 'pending' | 'approved';
+  terminologyVersion: string;
+  /** Opaque professional attestation/audit reference; its keyed digest alone is stored. */
+  approvalEvidence?: string;
+}>;
+
+export interface ReviewedMappingStore {
+  record(input: ReviewedMappingRecordInput): Promise<Readonly<{ id: string; reviewState: 'pending' | 'approved' }>>;
+  findApproved(input: ReviewedMappingContext): Promise<TerminologyCandidate | undefined>;
+}
+
 export type ExactCodeLookupInput = Readonly<{
   system: string;
   code: string;
