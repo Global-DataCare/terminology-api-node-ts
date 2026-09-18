@@ -261,7 +261,7 @@ test('expands the IPS ValueSet selected by canonical claim with localized fallba
 
   const query = new URLSearchParams({
     language: 'es-ES', fhirVersion: 'R4', sector: 'health-care', jurisdiction: 'ES',
-    resourceType: 'AllergyIntolerance', claim: 'AllergyIntolerance.manifestation',
+    claim: 'AllergyIntolerance.manifestation',
     offset: '0', count: '50',
   });
   const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/value-set-options?${query}`, {
@@ -304,8 +304,7 @@ test('defaults omitted language, FHIR version and jurisdiction to English R4 int
   assert(address && typeof address === 'object');
 
   const query = new URLSearchParams({
-    sector: 'health-care', resourceType: 'AllergyIntolerance',
-    claim: 'AllergyIntolerance.manifestation',
+    sector: 'health-care', claim: 'AllergyIntolerance.manifestation',
   });
   const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/value-set-options?${query}`);
 
@@ -315,4 +314,28 @@ test('defaults omitted language, FHIR version and jurisdiction to English R4 int
     resourceType: 'AllergyIntolerance', field: 'AllergyIntolerance.reaction.manifestation',
     claim: 'AllergyIntolerance.manifestation', valueSet: IpsValueSets.AllergyReaction,
   });
+});
+
+test('derives resource type from the canonical claim and rejects a conflicting legacy value', async (t) => {
+  const server = createTerminologyServer({
+    candidateService: {
+      search: async (input) => ({ jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: input.language } }),
+      expandValueSet: async () => { throw new Error('must not expand'); },
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+
+  const query = new URLSearchParams({
+    sector: 'health-care', resourceType: 'Observation',
+    claim: 'AllergyIntolerance.manifestation',
+  });
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/value-set-options?${query}`);
+
+  assert.equal(response.status, 400);
+  const errorDocument = await response.json() as { errors: Array<{ detail: string }> };
+  assert.match(errorDocument.errors[0]?.detail ?? '', /resourceType conflicts with claim/);
 });

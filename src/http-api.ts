@@ -125,11 +125,20 @@ function parseValueSetExpansionInput(url: URL): ValueSetExpansionInput {
     throw new Error('version must be an absolute SNOMED version URI');
   }
   const context = parseCapabilityInput(url, false);
-  const resourceType = (url.searchParams.get('resourceType') ?? '').trim();
+  const requestedResourceType = (url.searchParams.get('resourceType') ?? '').trim();
   const claim = (url.searchParams.get('claim') ?? '').trim();
   const field = (url.searchParams.get('field') ?? '').trim();
-  if (!resourceType) throw new Error('resourceType is required');
   if (!claim && !field) throw new Error('claim or field is required');
+  const canonicalPath = claim || field;
+  const separatorIndex = canonicalPath.indexOf('.');
+  const derivedResourceType = canonicalPath.slice(0, separatorIndex);
+  if (separatorIndex < 1 || !/^[A-Z][A-Za-z0-9]*$/.test(derivedResourceType)) {
+    throw new Error(`${claim ? 'claim' : 'field'} must start with its FHIR resource type`);
+  }
+  if (requestedResourceType && requestedResourceType !== derivedResourceType) {
+    throw new Error('resourceType conflicts with claim or field');
+  }
+  const resourceType = requestedResourceType || derivedResourceType;
   const capability = terminologyCapabilities({ ...context, resourceType })
     .find((candidate) => (
       (field && candidate.attributes.elementPath === field)
@@ -231,6 +240,7 @@ function isQueryError(error: unknown): error is Error {
     || error.message.startsWith('source ')
     || error.message.startsWith('field ')
     || error.message.startsWith('claim ')
+    || error.message.startsWith('resourceType ')
     || error.message.startsWith('system ')
     || error.message.startsWith('code ')
     || error.message.startsWith('content-type ')
