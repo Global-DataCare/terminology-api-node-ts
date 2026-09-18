@@ -21,6 +21,8 @@ export type CandidateSearchInput = Readonly<{
   /** Exact source scopes selected by the governed use-case policy. */
   sources?: readonly string[];
   limit?: number;
+  /** Required creation subset; constrained fields must never fall back to an unconstrained source. */
+  valueSet?: import('./ips-value-sets.js').CanonicalValueSet;
 }>;
 
 export type TerminologyCandidate = Readonly<{
@@ -29,10 +31,15 @@ export type TerminologyCandidate = Readonly<{
   code: string;
   display: string;
   language?: string;
+  terminologyVersion?: string;
 }>;
 
 export interface CandidateSource {
   search(input: CandidateSearchInput): Promise<readonly TerminologyCandidate[]>;
+}
+
+export interface ValueSetCandidateSource extends CandidateSource {
+  lookup(input: ExactCodeLookupInput): Promise<ExactCodeLabels | undefined>;
 }
 
 export type ReviewedMappingContext = Readonly<{
@@ -66,6 +73,7 @@ export type ExactCodeLookupInput = Readonly<{
   version?: string;
   language: string;
   sources?: readonly string[];
+  valueSet?: import('./ips-value-sets.js').CanonicalValueSet;
 }>;
 
 export type ExactCodeLabels = Readonly<{
@@ -76,6 +84,8 @@ export type ExactCodeLabels = Readonly<{
   display?: string;
   textLanguage?: string;
   displayLanguage?: 'en';
+  valueSetMember?: true;
+  terminologyVersion?: string;
 }>;
 
 export type TerminologySystemResource = Readonly<{
@@ -94,5 +104,6 @@ export type TerminologyCandidateDocument = Readonly<{
   meta: Readonly<{
     count: number;
     language: string;
+    terminologyVersions?: Readonly<Record<string, string>>;
   }>;
 }>;

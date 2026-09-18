@@ -10,6 +10,7 @@ import test from 'node:test';
 import { once } from 'node:events';
 import { createTerminologyServer } from '../dist/http-api.js';
 import { TerminologySourceScopes } from '../dist/veterinary-use-case-policy.js';
+import { IpsValueSets } from '../dist/ips-value-sets.js';
 
 test('serves an authenticated JSON:API candidate response', async (t) => {
   let calls = 0;
@@ -180,4 +181,42 @@ test('rejects unauthorized and overlong clinical text before UMLS', async (t) =>
   });
   assert.equal(invalid.status, 400);
   assert.equal(calls, 0);
+});
+
+test('passes the IPS ValueSet binding to candidate and exact-label lookups for allergy reactions', async (t) => {
+  const inputs: Record<string, unknown>[] = [];
+  const server = createTerminologyServer({
+    candidateService: {
+      search: async (input) => {
+        inputs.push(input as Record<string, unknown>);
+        return { jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: input.language } };
+      },
+      lookup: async (input) => {
+        inputs.push(input as Record<string, unknown>);
+        return undefined;
+      },
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  const context = new URLSearchParams({
+    language: 'es-ES', fhirVersion: 'R4', sector: 'health-care', jurisdiction: 'ES',
+    resourceType: 'AllergyIntolerance', field: 'AllergyIntolerance.reaction.manifestation',
+  });
+
+  const candidateQuery = new URLSearchParams(context);
+  candidateQuery.set('text', 'anafil');
+  assert.equal((await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?${candidateQuery}`)).status, 200);
+  const labelQuery = new URLSearchParams(context);
+  labelQuery.set('system', IpsValueSets.AllergyReaction.system);
+  labelQuery.set('code', '39579001');
+  assert.equal((await fetch(`http://127.0.0.1:${address.port}/v1/terminology/labels?${labelQuery}`)).status, 200);
+
+  assert.deepEqual(inputs.map(({ valueSet }) => valueSet), [
+    IpsValueSets.AllergyReaction,
+    IpsValueSets.AllergyReaction,
+  ]);
 });

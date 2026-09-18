@@ -9,6 +9,7 @@ export const TerminologySystems = Object.freeze({
 export const TerminologySourceScopes = Object.freeze({
   Loinc: 'LNC',
   SnomedGps: 'SNOMED_GPS',
+  SnomedIps: 'SNOMED_IPS',
   SnomedCt: 'SNOMED_CT',
   SnomedVeterinary: 'SNOMEDCT_VET',
   Icd10: 'ICD10',
@@ -46,6 +47,7 @@ export const SnomedMemberCountryCodes = Object.freeze([
 const SOURCE_SYSTEMS: Readonly<Record<TerminologySourceScope, string>> = Object.freeze({
   [TerminologySourceScopes.Loinc]: TerminologySystems.Loinc,
   [TerminologySourceScopes.SnomedGps]: TerminologySystems.SnomedCt,
+  [TerminologySourceScopes.SnomedIps]: TerminologySystems.SnomedCt,
   [TerminologySourceScopes.SnomedCt]: TerminologySystems.SnomedCt,
   [TerminologySourceScopes.SnomedVeterinary]: TerminologySystems.SnomedCt,
   [TerminologySourceScopes.Icd10]: TerminologySystems.Icd10,

@@ -1,8 +1,10 @@
 # Terminology Candidate API
 
-Small product-neutral server adapter for the hosted NLM UMLS REST API. Portals
-call it through their authenticated BFF; browsers never receive `UMLS_API_KEY`
-or the service bearer token.
+Small product-neutral terminology policy API. It uses hosted NLM UMLS for
+unconstrained candidate discovery and a private FHIR terminology server for
+versioned ValueSet expansion and validation. Portals call it through their
+authenticated BFF; browsers never receive upstream credentials or the service
+bearer token.
 
 NLM states that UMLS itself has no licensing charge, usage fee or royalty.
 Self-hosting a downloaded release is therefore a future latency, resilience,
@@ -41,6 +43,17 @@ SNOMED CT and the veterinary extension share `http://snomed.info/sct`, but have
 different content and territorial rights. A portal must never infer permission
 from that URI alone.
 
+`AllergyIntolerance.reaction.manifestation` additionally returns
+`creationValueSet` for
+`http://hl7.org/fhir/uv/ips/ValueSet/allergy-reaction-uv-ips|2.0.1`. Candidate
+creation is restricted to that expansion in both human and animal products.
+The animal reuse is an IPS-compatible baseline, not a claim that IPS is a
+veterinary profile. A veterinary extension must use a separate explicit
+ValueSet rather than broadening the IPS set silently.
+Against the checked local SNOMED IPS `20240701` release, that ECL definition
+expands to 252 active concepts. This count is evidence for that release, not a
+permanent constant; a terminology update must regenerate and revalidate it.
+
 `GET /v1/terminology/candidates` accepts `text`, `language`, `fhirVersion`, `sector`,
 `jurisdiction`, `resourceType`, `field`, repeated `source` and `limit` (1 to
 50). The server derives systems from the field capability and rejects source
@@ -50,6 +63,9 @@ default. UMLS discovers hosted source codes; reviewed local catalogs provide
 catalog-scoped results. The service never translates or guesses a code.
 `meta.language` is `und` when a UMLS label has no reviewed local language
 assertion, and `mul` when one resource mixes label languages.
+ValueSet-backed responses also expose `meta.terminologyVersions`, keyed by
+canonical code-system URI. The canonical ValueSet version and the SNOMED
+release version are deliberately separate facts.
 
 When the encrypted reviewed-mapping dataset contains a professionally approved
 exact match for the same normalized text, locale, sector, jurisdiction, FHIR
@@ -76,6 +92,11 @@ an already selected coding. It applies the same `sector`, `jurisdiction`,
 neither label exists. It never invokes fuzzy candidate search, translates a
 label, or invents a code. This is the read-side endpoint used after SHC proof
 verification; enrichment must not alter the signed FHIR Bundle.
+
+For a ValueSet-bound field this route first validates membership. An incoming
+out-of-set code may still be rendered with the `Coding.display` supplied by the
+source resource, but this service returns no generated label and the code is
+never offered as a creation candidate.
 
 Current defaults use LOINC for report and observation codes, GPS for globally
 usable clinical concepts, ICD-10 as an additional condition classification,
@@ -110,6 +131,15 @@ UMLS_API_KEY=... TERMINOLOGY_SERVICE_TOKEN=... npm start
 The checked-in `.env.example` documents all runtime variables. Secrets must be
 provided by the runtime secret manager, not stored in catalog files or images.
 
+### Local SNOMED IPS service
+
+The ValueSet definition remains native FHIR (`url`, `version`, `compose`). A
+JSON:API persistence/cache projection may identify an expansion by canonical
+URL, ValueSet version, FHIR version and a `terminologyVersions` map. Do not use
+separate nullable fields such as `snomedGpsVersion`, `loincVersion` or
+`whoAtcVersion`, and do not assign a random UUID to a versioned expansion whose
+identity can be derived deterministically from those inputs.
+
 The live IPS evidence is fail-closed: it requires the canonical fixture and a
 real UMLS key and never reports a missing credential as a skipped test:
 
@@ -128,10 +158,6 @@ npm run build
 TERMINOLOGY_CATALOG_DIR=/var/lib/terminology/catalogs \
   node dist/cli.js import /imports/primary-document.json
 ```
-
-GPS alone is not a translation source. Additional languages must come from an
-official, reviewed language edition or another licensed source with provenance;
-machine-translated terminology must not be presented as an official term.
 
 The same command works through `kubectl exec`, but the repeatable Kubernetes
 path is `deploy/import-job.example.yaml`: run a short-lived Job with the same

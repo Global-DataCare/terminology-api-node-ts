@@ -6,6 +6,7 @@ import {
   type TerminologySourceScope,
   type VeterinaryTerminologyUseCase,
 } from './veterinary-use-case-policy.js';
+import { IpsValueSets, type CanonicalValueSet } from './ips-value-sets.js';
 
 export const VeterinaryTerminologyFields = Object.freeze({
   ConditionCode: 'Condition.code',
@@ -32,6 +33,7 @@ type FieldProfile = Readonly<{
   defaultSource: TerminologySourceScope;
   sources(useCaseSources: readonly TerminologySourceScope[], countryCode: string): readonly TerminologySourceScope[];
   flatClaims?: FlatClaimProjection;
+  creationValueSet?: CanonicalValueSet;
 }>;
 
 const snomedOnly = (sources: readonly TerminologySourceScope[]) => sources.filter(
@@ -62,8 +64,8 @@ const FIELD_PROFILES: readonly FieldProfile[] = Object.freeze([
   primary('AllergyIntolerance', VeterinaryTerminologyFields.AllergyIntoleranceCode, TerminologySourceScopes.SnomedGps, {
     code: 'AllergyIntolerance.code', text: 'AllergyIntolerance.code-text', display: 'AllergyIntolerance.code-display',
   }),
-  field('AllergyIntolerance', VeterinaryTerminologyFields.AllergyReactionManifestation, TerminologySourceScopes.SnomedGps,
-    snomedOnly),
+  field('AllergyIntolerance', VeterinaryTerminologyFields.AllergyReactionManifestation, TerminologySourceScopes.SnomedIps,
+    () => [TerminologySourceScopes.SnomedIps], undefined, IpsValueSets.AllergyReaction),
   primary('Immunization', VeterinaryTerminologyFields.ImmunizationVaccineCode, TerminologySourceScopes.AtcVet, {
     code: 'Immunization.vaccine-code', text: 'Immunization.vaccine-code-text', display: 'Immunization.vaccine-code-display',
   }),
@@ -75,6 +77,7 @@ const FIELD_PROFILES: readonly FieldProfile[] = Object.freeze([
 const SOURCE_SYSTEM: Readonly<Record<TerminologySourceScope, string>> = Object.freeze({
   [TerminologySourceScopes.Loinc]: TerminologySystems.Loinc,
   [TerminologySourceScopes.SnomedGps]: TerminologySystems.SnomedCt,
+  [TerminologySourceScopes.SnomedIps]: TerminologySystems.SnomedCt,
   [TerminologySourceScopes.SnomedCt]: TerminologySystems.SnomedCt,
   [TerminologySourceScopes.SnomedVeterinary]: TerminologySystems.SnomedCt,
   [TerminologySourceScopes.Icd10]: TerminologySystems.Icd10,
@@ -96,9 +99,10 @@ export type TerminologyCapabilityResource = Readonly<{
     sources: readonly Readonly<{
       id: TerminologySourceScope;
       system: string;
-      availability: 'hosted' | 'catalog';
+      availability: 'hosted' | 'catalog' | 'terminology-server';
       globallyUsable: boolean;
     }>[];
+    creationValueSet?: CanonicalValueSet;
   }>;
 }>;
 
@@ -128,7 +132,9 @@ export function terminologyCapabilities(input: Readonly<{
       const sources = profile.sources(policySources, country).map((source) => ({
         id: source,
         system: SOURCE_SYSTEM[source],
-        availability: source === TerminologySourceScopes.Loinc
+        availability: source === TerminologySourceScopes.SnomedIps
+          ? 'terminology-server' as const
+          : source === TerminologySourceScopes.Loinc
           || source === TerminologySourceScopes.Icd10
           || source === TerminologySourceScopes.Atc
           || source === TerminologySourceScopes.SnomedVeterinary ? 'hosted' as const : 'catalog' as const,
@@ -145,6 +151,7 @@ export function terminologyCapabilities(input: Readonly<{
           resourceType: profile.resourceType,
           elementPath: profile.field,
           ...(profile.flatClaims ? { flatClaims: profile.flatClaims } : {}),
+          ...(profile.creationValueSet ? { creationValueSet: profile.creationValueSet } : {}),
           defaultSource: humanSector && profile.resourceType === 'Immunization'
             ? TerminologySourceScopes.Atc
             : profile.defaultSource,
@@ -169,6 +176,11 @@ function field(
   defaultSource: TerminologySourceScope,
   sources: FieldProfile['sources'],
   flatClaims?: FlatClaimProjection,
+  creationValueSet?: CanonicalValueSet,
 ): FieldProfile {
-  return { resourceType, field: fieldName, defaultSource, sources, ...(flatClaims ? { flatClaims } : {}) };
+  return {
+    resourceType, field: fieldName, defaultSource, sources,
+    ...(flatClaims ? { flatClaims } : {}),
+    ...(creationValueSet ? { creationValueSet } : {}),
+  };
 }
