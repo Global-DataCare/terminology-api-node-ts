@@ -14,7 +14,7 @@ import { terminologyCapabilities } from './terminology-capabilities.js';
 
 type CandidateServiceLike = Readonly<{
   search(input: CandidateSearchInput): Promise<TerminologyCandidateDocument>;
-  lookup?(input: ExactCodeLookupInput): ExactCodeLabels | undefined;
+  lookup?(input: ExactCodeLookupInput): ExactCodeLabels | undefined | Promise<ExactCodeLabels | undefined>;
 }>;
 
 type ApiOptions = Readonly<{
@@ -60,7 +60,10 @@ function parseInput(url: URL): CandidateSearchInput {
     : capability.attributes.sources.map((source) => source.id);
   if (sources.some((source) => !allowed.has(source))) throw new Error('source is not available for this sector and jurisdiction');
   const systems = [...new Set(sources.map((source) => allowed.get(source)!))];
-  return { text, language, systems, sources, limit };
+  return {
+    text, language, systems, sources, limit,
+    ...(capability.attributes.creationValueSet ? { valueSet: capability.attributes.creationValueSet } : {}),
+  };
 }
 
 function parseLookupInput(url: URL): ExactCodeLookupInput {
@@ -77,7 +80,11 @@ function parseLookupInput(url: URL): ExactCodeLookupInput {
     .filter((source) => source.system === system)
     .map((source) => source.id);
   if (!sources.length) throw new Error('system is not available for this sector and jurisdiction');
-  return { system, code, language, sources, ...(version ? { version } : {}) };
+  return {
+    system, code, language, sources,
+    ...(version ? { version } : {}),
+    ...(capability.attributes.creationValueSet ? { valueSet: capability.attributes.creationValueSet } : {}),
+  };
 }
 
 function parseCapabilityInput(url: URL, requireField: boolean) {
@@ -241,7 +248,7 @@ export function createTerminologyServer(options: ApiOptions) {
       if (isLabels) {
         if (!options.candidateService.lookup) throw new Error('exact_lookup_unavailable');
         const input = parseLookupInput(url);
-        const labels = options.candidateService.lookup(input);
+        const labels = await options.candidateService.lookup(input);
         send(response, 200, {
           jsonapi: { version: '1.1' },
           data: labels ? {
@@ -275,7 +282,8 @@ export function createTerminologyServer(options: ApiOptions) {
         send(response, 400, errorDocument('400', 'invalid_query', error.message));
         return;
       }
-      const status = error instanceof Error && error.name === 'UmlsUpstreamError' ? 502 : 500;
+      const status = error instanceof Error
+        && (error.name === 'UmlsUpstreamError' || error.name === 'SnomedFhirUpstreamError') ? 502 : 500;
       send(response, status, errorDocument(String(status), status === 502 ? 'terminology_upstream_failed' : 'internal_error', 'Terminology candidates are temporarily unavailable'));
     }
   });

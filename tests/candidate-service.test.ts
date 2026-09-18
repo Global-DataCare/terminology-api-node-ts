@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CandidateService } from '../src/candidate-service.ts';
 import { CatalogCandidateSource } from '../src/catalog-candidate-source.ts';
+import { IpsValueSets } from '../dist/ips-value-sets.js';
 
 test('groups UMLS candidates in JSON:API resources and applies reviewed translations', async () => {
   const service = new CandidateService({
@@ -79,7 +80,7 @@ test('deduplicates system and code while preserving the first UMLS ranking', asy
   assert.equal(response.meta.count, 1);
 });
 
-test('resolves an exact code to local text and international English display without guessing', () => {
+test('resolves an exact code to local text and international English display without guessing', async () => {
   const service = new CandidateService({ search: async () => [] }, [{
     language: 'es',
     data: [{
@@ -96,7 +97,7 @@ test('resolves an exact code to local text and international English display wit
     }],
   }]);
 
-  assert.deepEqual(service.lookup({
+  assert.deepEqual(await service.lookup({
     system: 'http://www.whocc.no/atcvet',
     code: 'QI07AA90',
     language: 'es-ES',
@@ -108,9 +109,40 @@ test('resolves an exact code to local text and international English display wit
     textLanguage: 'es',
     displayLanguage: 'en',
   });
-  assert.equal(service.lookup({
+  assert.equal(await service.lookup({
     system: 'http://www.whocc.no/atcvet',
     code: 'UNKNOWN',
     language: 'es',
   }), undefined);
+});
+
+test('routes a bound IPS field only to its ValueSet source and never falls back to unconstrained UMLS', async () => {
+  let unconstrainedCalls = 0;
+  let boundSearchCalls = 0;
+  const service = new CandidateService({
+    search: async () => {
+      unconstrainedCalls += 1;
+      return [{ source: 'SNOMED_CT', system: 'http://snomed.info/sct', code: '386661006', display: 'Fever' }];
+    },
+  }, [], {
+    search: async () => {
+      boundSearchCalls += 1;
+      return [{
+        source: 'SNOMED_IPS', system: 'http://snomed.info/sct', code: '39579001', display: 'Anaphylaxis',
+        terminologyVersion: 'http://snomed.info/sct/999991001000101/version/20240701',
+      }];
+    },
+    lookup: async () => undefined,
+  });
+
+  const response = await service.search({
+    text: 'ana', language: 'en', limit: 10, valueSet: IpsValueSets.AllergyReaction,
+  });
+
+  assert.equal(unconstrainedCalls, 0);
+  assert.equal(boundSearchCalls, 1);
+  assert.deepEqual(response.data[0]?.attributes, { '39579001': 'Anaphylaxis' });
+  assert.deepEqual(response.meta.terminologyVersions, {
+    'http://snomed.info/sct': 'http://snomed.info/sct/999991001000101/version/20240701',
+  });
 });

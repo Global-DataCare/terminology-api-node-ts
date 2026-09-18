@@ -5,6 +5,7 @@ import type {
   ExactCodeLookupInput,
   TerminologyCandidateDocument,
   TerminologyCatalogDocument,
+  ValueSetCandidateSource,
 } from './contracts.js';
 
 function normalizedLanguage(value: string | undefined): string {
@@ -23,12 +24,15 @@ type LocalLabel = Readonly<{ display: string; language: string; source?: string 
 export class CandidateService {
   readonly #source: CandidateSource;
   readonly #labels = new Map<string, LocalLabel[]>();
+  readonly #valueSetSource: ValueSetCandidateSource | undefined;
 
   public constructor(
     source: CandidateSource,
     catalogs: readonly TerminologyCatalogDocument[] = [],
+    valueSetSource?: ValueSetCandidateSource,
   ) {
     this.#source = source;
+    this.#valueSetSource = valueSetSource;
     for (const catalog of catalogs) {
       const documentLanguage = normalizedLanguage(catalog.language);
       for (const resource of catalog.data) {
@@ -48,17 +52,26 @@ export class CandidateService {
   }
 
   public async search(input: CandidateSearchInput): Promise<TerminologyCandidateDocument> {
-    const candidates = await this.#source.search(input);
+    if (input.valueSet && !this.#valueSetSource) throw new Error('value_set_source_unavailable');
+    const candidates = await (input.valueSet ? this.#valueSetSource! : this.#source).search(input);
     const resources = new Map<string, {
       attributes: Record<string, string>;
       languages: Set<string>;
       sources: Set<string>;
     }>();
     const identities = new Set<string>();
+    const terminologyVersions: Record<string, string> = {};
     let count = 0;
 
     for (const candidate of candidates) {
       const identity = `${candidate.system}\u0000${candidate.code}`;
+      if (candidate.terminologyVersion) {
+        const priorVersion = terminologyVersions[candidate.system];
+        if (priorVersion && priorVersion !== candidate.terminologyVersion) {
+          throw new Error('mixed_terminology_versions');
+        }
+        terminologyVersions[candidate.system] = candidate.terminologyVersion;
+      }
       let resource = resources.get(candidate.system);
       if (!resource) {
         resource = { attributes: {}, languages: new Set(), sources: new Set() };
@@ -90,12 +103,19 @@ export class CandidateService {
           sources: [...resource.sources],
         },
       })),
-      meta: { count, language: input.language },
+      meta: {
+        count, language: input.language,
+        ...(Object.keys(terminologyVersions).length ? { terminologyVersions } : {}),
+      },
     };
   }
 
   /** Resolves reviewed labels for one exact code; it never performs text search or code inference. */
-  public lookup(input: ExactCodeLookupInput): ExactCodeLabels | undefined {
+  public async lookup(input: ExactCodeLookupInput): Promise<ExactCodeLabels | undefined> {
+    if (input.valueSet) {
+      if (!this.#valueSetSource) throw new Error('value_set_source_unavailable');
+      return await this.#valueSetSource.lookup(input);
+    }
     const text = this.#lookup(input.language, input.system, input.code, input.sources);
     const display = this.#lookup('en', input.system, input.code, input.sources);
     if (!text && !display) return undefined;

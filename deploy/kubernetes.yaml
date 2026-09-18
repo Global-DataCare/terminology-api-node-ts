@@ -14,6 +14,10 @@ metadata:
   name: terminology-api
 spec:
   replicas: 1
+  # The catalog volume is ReadWriteOnce, so a surge pod cannot attach while
+  # the previous replica still owns it. Recreate avoids a rollout deadlock.
+  strategy:
+    type: Recreate
   selector:
     matchLabels: { app: terminology-api }
   template:
@@ -32,23 +36,66 @@ spec:
             - { name: http, containerPort: 8080 }
           env:
             - { name: PORT, value: '8080' }
+            - { name: NODE_OPTIONS, value: '--max-old-space-size=1280' }
             - { name: TERMINOLOGY_CATALOG_DIR, value: /var/lib/terminology/catalogs }
+            - name: TERMINOLOGY_DATABASE_URL
+              valueFrom: { secretKeyRef: { name: terminology-postgres, key: database-url } }
+            - name: TERMINOLOGY_PUBLIC_BASE_URL
+              valueFrom: { configMapKeyRef: { name: terminology-api-snapshot-profile, key: public-base-url, optional: true } }
+            - name: TERMINOLOGY_SNAPSHOT_SECTOR
+              valueFrom: { configMapKeyRef: { name: terminology-api-snapshot-profile, key: sector, optional: true } }
+            - name: TERMINOLOGY_SNAPSHOT_JURISDICTION
+              valueFrom: { configMapKeyRef: { name: terminology-api-snapshot-profile, key: jurisdiction, optional: true } }
+            - name: TERMINOLOGY_SNAPSHOT_RELEASE
+              valueFrom: { configMapKeyRef: { name: terminology-api-snapshot-profile, key: release, optional: true } }
+            - name: SNOMED_FHIR_BASE_URL
+              valueFrom: { configMapKeyRef: { name: terminology-api-upstreams, key: snomed-fhir-base-url, optional: true } }
+            - name: SNOMED_FHIR_AUTHORIZATION
+              valueFrom: { secretKeyRef: { name: terminology-api, key: snomed-fhir-authorization, optional: true } }
+            - { name: NCBI_EUTILS_TOOL, value: 'terminology-service' }
+            - name: NCBI_EUTILS_EMAIL
+              valueFrom:
+                configMapKeyRef:
+                  name: terminology-api-ncbi
+                  key: contact-email
+                  optional: true
+            - name: NCBI_EUTILS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: terminology-api
+                  key: ncbi-api-key
+                  optional: true
+            - name: SNOMED_EDITION_VERSIONS_JSON
+              valueFrom:
+                configMapKeyRef:
+                  name: terminology-api-editions
+                  key: snomed-edition-versions-json
+                  optional: true
             - { name: REVIEWED_MAPPING_FILE, value: /var/lib/terminology/catalogs/reviewed-mappings.jsonl }
+            - { name: TERMINOLOGY_UPSTREAM_UMLS_ENABLED, value: 'false' }
             - name: UMLS_API_KEY
-              valueFrom: { secretKeyRef: { name: terminology-api, key: umls-api-key } }
+              valueFrom: { secretKeyRef: { name: terminology-api, key: umls-api-key, optional: true } }
             - name: TERMINOLOGY_SERVICE_TOKEN
-              valueFrom: { secretKeyRef: { name: terminology-api, key: service-token } }
+              valueFrom: { secretKeyRef: { name: terminology-api, key: service-token, optional: true } }
+            - name: TERMINOLOGY_STATIC_SERVICE_TOKENS_JSON
+              valueFrom: { secretKeyRef: { name: terminology-api, key: static-service-tokens-json, optional: true } }
+            - name: TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON
+              valueFrom: { configMapKeyRef: { name: terminology-api-auth, key: trusted-oidc-providers-json, optional: true } }
             - name: REVIEWED_MAPPING_ENCRYPTION_KEY_BASE64
               valueFrom: { secretKeyRef: { name: terminology-reviewed-mappings, key: reviewed-mapping-encryption-key-base64 } }
           volumeMounts:
             - { name: catalogs, mountPath: /var/lib/terminology/catalogs }
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            failureThreshold: 120
           readinessProbe:
             httpGet: { path: /health, port: http }
           livenessProbe:
             httpGet: { path: /health, port: http }
           resources:
-            requests: { cpu: 50m, memory: 64Mi }
-            limits: { cpu: 500m, memory: 256Mi }
+            requests: { cpu: 100m, memory: 1536Mi }
+            limits: { cpu: 1, memory: 2Gi }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

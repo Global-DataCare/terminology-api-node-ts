@@ -5,6 +5,7 @@ import { CompositeCandidateSource } from './composite-candidate-source.js';
 import { createTerminologyServer } from './http-api.js';
 import { EncryptedFileReviewedMappingStore } from './reviewed-mapping-store.js';
 import { UmlsClient } from './umls-client.js';
+import { SnomedFhirClient } from './snomed-fhir-client.js';
 
 const apiKey = process.env.UMLS_API_KEY?.trim();
 if (!apiKey) throw new Error('UMLS_API_KEY is required');
@@ -21,6 +22,15 @@ const candidateSource = new CompositeCandidateSource([
   new CatalogCandidateSource(catalogs),
   source,
 ]);
+const snomedFhirBaseUrl = process.env.SNOMED_FHIR_BASE_URL?.trim();
+const snomedValueSets = snomedFhirBaseUrl
+  ? new SnomedFhirClient({
+      baseUrl: snomedFhirBaseUrl,
+      ...(process.env.SNOMED_FHIR_AUTHORIZATION?.trim()
+        ? { authorization: process.env.SNOMED_FHIR_AUTHORIZATION.trim() }
+        : {}),
+    })
+  : undefined;
 const reviewedMappingKey = process.env.REVIEWED_MAPPING_ENCRYPTION_KEY_BASE64?.trim();
 const reviewedMappings = reviewedMappingKey
   ? await EncryptedFileReviewedMappingStore.open({
@@ -29,7 +39,7 @@ const reviewedMappings = reviewedMappingKey
     })
   : undefined;
 const server = createTerminologyServer({
-  candidateService: new CandidateService(candidateSource, catalogs),
+  candidateService: new CandidateService(candidateSource, catalogs, snomedValueSets),
   ...(reviewedMappings ? { reviewedMappings } : {}),
   ...(process.env.TERMINOLOGY_SERVICE_TOKEN
     ? { serviceToken: process.env.TERMINOLOGY_SERVICE_TOKEN }

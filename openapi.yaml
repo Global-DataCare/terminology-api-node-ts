@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Terminology Candidate API
-  version: 0.2.5
-  description: Jurisdiction-aware terminology capabilities and candidate discovery backed by hosted UMLS and reviewed local catalogs.
+  version: 0.2.6
+  description: Jurisdiction-aware terminology capabilities and candidate discovery backed by hosted UMLS, reviewed catalogs and private FHIR terminology services.
 paths:
   /health:
     get:
@@ -71,7 +71,7 @@ paths:
   /v1/terminology/labels:
     get:
       operationId: getExactTerminologyLabels
-      description: Resolves reviewed local and English labels for an exact coding; never searches or guesses a code.
+      description: Resolves reviewed local and English labels for an exact coding; ValueSet-bound fields validate membership before enrichment and never guess a code.
       security:
         - serviceBearer: []
       parameters:
@@ -247,6 +247,15 @@ components:
                     type: object
                     properties: { code: { type: string }, text: { type: string }, display: { type: string } }
                     required: [code, text, display]
+                  creationValueSet:
+                    type: object
+                    description: Canonical ValueSet that constrains candidates offered when creating this field.
+                    required: [id, url, version, system]
+                    properties:
+                      id: { type: string }
+                      url: { type: string, format: uri }
+                      version: { type: string }
+                      system: { type: string, format: uri }
                   defaultSource: { type: string }
                   sources:
                     type: array
@@ -256,7 +265,7 @@ components:
                       properties:
                         id: { type: string }
                         system: { type: string, format: uri }
-                        availability: { enum: [hosted, catalog] }
+                        availability: { enum: [hosted, catalog, terminology-server] }
                         globallyUsable: { type: boolean }
         meta:
           type: object
@@ -293,6 +302,10 @@ components:
           properties:
             count: { type: integer, minimum: 0 }
             language: { type: string }
+            terminologyVersions:
+              type: object
+              description: Exact code-system versions reported by the terminology server for this result set, keyed by canonical system URI.
+              additionalProperties: { type: string }
     ExactLabelDocument:
       type: object
       required: [jsonapi, data, meta]
@@ -320,6 +333,8 @@ components:
                     display: { type: string }
                     textLanguage: { type: string }
                     displayLanguage: { const: en }
+                    valueSetMember: { const: true }
+                    terminologyVersion: { type: string }
         meta:
           type: object
           required: [language, displayLanguage]

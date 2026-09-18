@@ -15,4 +15,7 @@ test('declares a numeric non-root identity for the terminology container', async
   assert.match(deployment, /reviewed-mapping-encryption-key-base64/);
   assert.match(deployment, /name:\s*terminology-reviewed-mappings/);
   assert.match(deployment, /REVIEWED_MAPPING_FILE/);
+  assert.match(deployment, /SNOMED_FHIR_BASE_URL/);
 });
+
+
