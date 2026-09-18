@@ -33,8 +33,10 @@ information in `meta`.
 
 ## Capability and candidate contracts
 
-`GET /v1/terminology/capabilities` requires `fhirVersion`, `sector` and
-`jurisdiction`, and accepts optional `resourceType` and `field`. The current
+`GET /v1/terminology/capabilities` requires `sector` and accepts optional
+`fhirVersion`, `jurisdiction`, `resourceType` and `field`. Omitted FHIR version
+defaults to R4; omitted jurisdiction selects globally usable/international
+terminology. The current
 implemented profile is explicitly `R4`; unsupported versions fail closed. It
 returns the allowed source scopes, default source,
 FHIR element path and known flat-claim projection for each supported field.
@@ -98,6 +100,20 @@ out-of-set code may still be rendered with the `Coding.display` supplied by the
 source resource, but this service returns no generated label and the code is
 never offered as a creation candidate.
 
+`GET /v1/terminology/value-set-options` is the UI/BFF expansion boundary. The
+caller supplies a canonical flat `claim` (or its governed FHIR `field`) and the
+service resolves the ValueSet; callers cannot inject an arbitrary ValueSet URL.
+`language`, `jurisdiction`, `fhirVersion`, terminology `version`, `offset` and
+`count` are optional. Their defaults are English, international/default
+terminology, R4, the latest installed terminology version, zero and 50.
+
+The response keeps canonical English `display` separate from
+`localizedDisplay`, and reports `resolvedLanguage` plus `fallbackUsed`. A
+missing local designation therefore produces an explicit English fallback,
+never invented translated text. `jurisdiction` is consumed by the SNOMED
+adapter to select a configured national edition. LOINC, WHO ATC and WHO ATCvet
+do not use jurisdiction as part of terminology identity.
+
 Current defaults use LOINC for report and observation codes, GPS for globally
 usable clinical concepts, ICD-10 as an additional condition classification,
 WHO ATC for human vaccines/allergy products and WHO ATCvet for veterinary
@@ -127,9 +143,6 @@ npm ci
 npm run check
 UMLS_API_KEY=... TERMINOLOGY_SERVICE_TOKEN=... npm start
 ```
-
-The checked-in `.env.example` documents all runtime variables. Secrets must be
-provided by the runtime secret manager, not stored in catalog files or images.
 
 ### Local SNOMED IPS service
 

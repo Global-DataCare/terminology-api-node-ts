@@ -6,6 +6,7 @@ import { createTerminologyServer } from './http-api.js';
 import { EncryptedFileReviewedMappingStore } from './reviewed-mapping-store.js';
 import { UmlsClient } from './umls-client.js';
 import { SnomedFhirClient } from './snomed-fhir-client.js';
+import { parseSnomedEditionVersions } from './snomed-edition-config.js';
 
 const apiKey = process.env.UMLS_API_KEY?.trim();
 if (!apiKey) throw new Error('UMLS_API_KEY is required');
@@ -29,6 +30,7 @@ const snomedValueSets = snomedFhirBaseUrl
       ...(process.env.SNOMED_FHIR_AUTHORIZATION?.trim()
         ? { authorization: process.env.SNOMED_FHIR_AUTHORIZATION.trim() }
         : {}),
+      editionVersions: parseSnomedEditionVersions(process.env.SNOMED_EDITION_VERSIONS_JSON),
     })
   : undefined;
 const reviewedMappingKey = process.env.REVIEWED_MAPPING_ENCRYPTION_KEY_BASE64?.trim();

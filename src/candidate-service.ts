@@ -6,6 +6,8 @@ import type {
   TerminologyCandidateDocument,
   TerminologyCatalogDocument,
   ValueSetCandidateSource,
+  ValueSetExpansionInput,
+  ValueSetOptionsDocument,
 } from './contracts.js';
 
 function normalizedLanguage(value: string | undefined): string {
@@ -125,6 +127,31 @@ export class CandidateService {
       ...(input.version ? { version: input.version } : {}),
       ...(text ? { text: text.display, textLanguage: text.language } : {}),
       ...(display ? { display: display.display, displayLanguage: 'en' as const } : {}),
+    };
+  }
+
+  /** Returns one UI-safe page from the ValueSet bound by server capability policy. */
+  public async expandValueSet(input: ValueSetExpansionInput): Promise<ValueSetOptionsDocument> {
+    if (!this.#valueSetSource) throw new Error('value_set_source_unavailable');
+    const page = await this.#valueSetSource.expandValueSet(input);
+    return {
+      jsonapi: { version: '1.1' },
+      data: page.options.map((option) => ({
+        type: 'terminology-option',
+        id: `${option.system}|${option.code}`,
+        attributes: option,
+      })),
+      meta: {
+        count: page.options.length,
+        total: page.total,
+        offset: page.offset,
+        language: input.language,
+        resourceType: input.resourceType,
+        field: input.field,
+        claim: input.claim,
+        valueSet: input.valueSet,
+        ...(page.terminologyVersions ? { terminologyVersions: page.terminologyVersions } : {}),
+      },
     };
   }
 

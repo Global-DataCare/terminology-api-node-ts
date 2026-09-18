@@ -23,6 +23,55 @@ export type CandidateSearchInput = Readonly<{
   limit?: number;
   /** Required creation subset; constrained fields must never fall back to an unconstrained source. */
   valueSet?: import('./ips-value-sets.js').CanonicalValueSet;
+  jurisdiction?: string;
+}>;
+
+export type ValueSetExpansionInput = Readonly<{
+  language: string;
+  jurisdiction?: string;
+  version?: string;
+  offset: number;
+  count: number;
+  resourceType: string;
+  field: string;
+  claim: string;
+  valueSet: import('./ips-value-sets.js').CanonicalValueSet;
+}>;
+
+export type ValueSetOption = Readonly<{
+  system: string;
+  code: string;
+  display: string;
+  localizedDisplay: string;
+  resolvedLanguage: string;
+  fallbackUsed: boolean;
+}>;
+
+export type ValueSetExpansionPage = Readonly<{
+  options: readonly ValueSetOption[];
+  total: number;
+  offset: number;
+  terminologyVersions?: Readonly<Record<string, string>>;
+}>;
+
+export type ValueSetOptionsDocument = Readonly<{
+  jsonapi: Readonly<{ version: '1.1' }>;
+  data: readonly Readonly<{
+    type: 'terminology-option';
+    id: string;
+    attributes: ValueSetOption;
+  }>[];
+  meta: Readonly<{
+    count: number;
+    total: number;
+    offset: number;
+    language: string;
+    resourceType: string;
+    field: string;
+    claim: string;
+    valueSet: import('./ips-value-sets.js').CanonicalValueSet;
+    terminologyVersions?: Readonly<Record<string, string>>;
+  }>;
 }>;
 
 export type TerminologyCandidate = Readonly<{
@@ -40,6 +89,7 @@ export interface CandidateSource {
 
 export interface ValueSetCandidateSource extends CandidateSource {
   lookup(input: ExactCodeLookupInput): Promise<ExactCodeLabels | undefined>;
+  expandValueSet(input: ValueSetExpansionInput): Promise<ValueSetExpansionPage>;
 }
 
 export type ReviewedMappingContext = Readonly<{
