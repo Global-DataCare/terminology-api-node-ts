@@ -103,6 +103,9 @@ never offered as a creation candidate.
 `GET /v1/terminology/value-set-options` is the UI/BFF expansion boundary. The
 caller supplies a canonical flat `claim` (or its governed FHIR `field`) and the
 service resolves the ValueSet; callers cannot inject an arbitrary ValueSet URL.
+The service derives `resourceType` from the prefix of that canonical claim or
+field. A legacy caller may still send `resourceType`, but it must match the
+derived value and is otherwise rejected.
 `language`, `jurisdiction`, `fhirVersion`, terminology `version`, `offset` and
 `count` are optional. Their defaults are English, international/default
 terminology, R4, the latest installed terminology version, zero and 50.
