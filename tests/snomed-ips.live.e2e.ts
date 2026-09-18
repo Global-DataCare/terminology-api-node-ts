@@ -3,6 +3,7 @@
  * 2. A UI search expands only the canonical Allergy Reaction ValueSet and reports the loaded terminology version.
  * 3. An IPS member resolves to English display; requested local text appears only when an official designation exists.
  * 4. A valid SNOMED code outside the ValueSet is neither enriched nor offered for creation.
+ * 5. Omitting jurisdiction and version expands the international/default installed release for a BFF cache page.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -21,6 +22,19 @@ test('proves the real SNOMED IPS allergy reaction boundary', async () => {
   assert(candidates.every(({ source }) => source === 'SNOMED_IPS'));
   assert(candidates.every(({ terminologyVersion }) => terminologyVersion
     === 'http://snomed.info/sct/999991001000101/version/20240701'));
+
+  const page = await client.expandValueSet({
+    language: 'es-ES', offset: 0, count: 50,
+    resourceType: 'AllergyIntolerance', field: 'AllergyIntolerance.reaction.manifestation',
+    claim: 'AllergyIntolerance.manifestation', valueSet: IpsValueSets.AllergyReaction,
+  });
+  assert.equal(page.total, 252);
+  assert.equal(page.options.length, 50);
+  assert(page.options.every(({ resolvedLanguage, fallbackUsed }) => resolvedLanguage === 'en' && fallbackUsed));
+  assert.equal(
+    page.terminologyVersions?.[IpsValueSets.AllergyReaction.system],
+    'http://snomed.info/sct/999991001000101/version/20240701',
+  );
 
   const member = await client.lookup({
     system: IpsValueSets.AllergyReaction.system,

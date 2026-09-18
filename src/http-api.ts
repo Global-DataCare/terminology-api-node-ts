@@ -9,12 +9,15 @@ import type {
   ReviewedMappingStore,
   TerminologyCandidate,
   TerminologyCandidateDocument,
+  ValueSetExpansionInput,
+  ValueSetOptionsDocument,
 } from './contracts.js';
 import { terminologyCapabilities } from './terminology-capabilities.js';
 
 type CandidateServiceLike = Readonly<{
   search(input: CandidateSearchInput): Promise<TerminologyCandidateDocument>;
   lookup?(input: ExactCodeLookupInput): ExactCodeLabels | undefined | Promise<ExactCodeLabels | undefined>;
+  expandValueSet?(input: ValueSetExpansionInput): ValueSetOptionsDocument | Promise<ValueSetOptionsDocument>;
 }>;
 
 type ApiOptions = Readonly<{
@@ -45,7 +48,7 @@ function errorDocument(status: string, code: string, detail: string): unknown {
 
 function parseInput(url: URL): CandidateSearchInput {
   const text = (url.searchParams.get('text') ?? '').trim();
-  const language = (url.searchParams.get('language') ?? '').trim();
+  const language = (url.searchParams.get('language') ?? 'en').trim() || 'en';
   const rawLimit = url.searchParams.get('limit');
   const limit = rawLimit === null ? 20 : Number(rawLimit);
   if (text.length < 2 || text.length > 160) throw new Error('text must contain between 2 and 160 characters');
@@ -62,6 +65,9 @@ function parseInput(url: URL): CandidateSearchInput {
   const systems = [...new Set(sources.map((source) => allowed.get(source)!))];
   return {
     text, language, systems, sources, limit,
+    ...(url.searchParams.get('jurisdiction')?.trim()
+      ? { jurisdiction: url.searchParams.get('jurisdiction')!.trim().toUpperCase() }
+      : {}),
     ...(capability.attributes.creationValueSet ? { valueSet: capability.attributes.creationValueSet } : {}),
   };
 }
@@ -70,7 +76,7 @@ function parseLookupInput(url: URL): ExactCodeLookupInput {
   const system = (url.searchParams.get('system') ?? '').trim();
   const code = (url.searchParams.get('code') ?? '').trim();
   const version = (url.searchParams.get('version') ?? '').trim();
-  const language = (url.searchParams.get('language') ?? '').trim();
+  const language = (url.searchParams.get('language') ?? 'en').trim() || 'en';
   if (!system || !URL.canParse(system)) throw new Error('system must be an absolute URI');
   if (!code || code.length > 160) throw new Error('code must contain between 1 and 160 characters');
   if (!/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language)) throw new Error('language must be a valid BCP 47 language tag');
@@ -89,13 +95,11 @@ function parseLookupInput(url: URL): ExactCodeLookupInput {
 
 function parseCapabilityInput(url: URL, requireField: boolean) {
   const sector = (url.searchParams.get('sector') ?? '').trim();
-  const fhirVersion = (url.searchParams.get('fhirVersion') ?? '').trim();
+  const fhirVersion = (url.searchParams.get('fhirVersion') ?? 'R4').trim() || 'R4';
   const jurisdiction = (url.searchParams.get('jurisdiction') ?? '').trim();
   const resourceType = (url.searchParams.get('resourceType') ?? '').trim();
   const field = (url.searchParams.get('field') ?? '').trim();
   if (!sector) throw new Error('sector is required');
-  if (!fhirVersion) throw new Error('fhirVersion is required');
-  if (!jurisdiction) throw new Error('jurisdiction is required');
   if (requireField && !resourceType) throw new Error('resourceType is required');
   if (requireField && !field) throw new Error('field is required');
   return {
@@ -104,6 +108,47 @@ function parseCapabilityInput(url: URL, requireField: boolean) {
     jurisdiction,
     ...(resourceType ? { resourceType } : {}),
     ...(field ? { field } : {}),
+  };
+}
+
+function parseValueSetExpansionInput(url: URL): ValueSetExpansionInput {
+  const language = (url.searchParams.get('language') ?? 'en').trim() || 'en';
+  if (!/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language)) {
+    throw new Error('language must be a valid BCP 47 language tag');
+  }
+  const offset = Number(url.searchParams.get('offset') ?? '0');
+  const count = Number(url.searchParams.get('count') ?? '50');
+  const version = (url.searchParams.get('version') ?? '').trim();
+  if (!Number.isInteger(offset) || offset < 0) throw new Error('offset must be a non-negative integer');
+  if (!Number.isInteger(count) || count < 1 || count > 100) throw new Error('count must be an integer from 1 to 100');
+  if (version && !/^http:\/\/snomed\.info\/sct\/[^/]+\/version\/[^/]+$/.test(version)) {
+    throw new Error('version must be an absolute SNOMED version URI');
+  }
+  const context = parseCapabilityInput(url, false);
+  const resourceType = (url.searchParams.get('resourceType') ?? '').trim();
+  const claim = (url.searchParams.get('claim') ?? '').trim();
+  const field = (url.searchParams.get('field') ?? '').trim();
+  if (!resourceType) throw new Error('resourceType is required');
+  if (!claim && !field) throw new Error('claim or field is required');
+  const capability = terminologyCapabilities({ ...context, resourceType })
+    .find((candidate) => (
+      (field && candidate.attributes.elementPath === field)
+      || (claim && candidate.attributes.flatClaims?.code === claim)
+    ));
+  if (!capability) throw new Error('field is not supported for the resource type');
+  if (!capability.attributes.creationValueSet) throw new Error('field has no governed creation ValueSet');
+  const canonicalClaim = capability.attributes.flatClaims?.code;
+  if (!canonicalClaim) throw new Error('field has no canonical flat claim');
+  return {
+    language,
+    ...(context.jurisdiction ? { jurisdiction: context.jurisdiction } : {}),
+    ...(version ? { version } : {}),
+    offset,
+    count,
+    resourceType,
+    field: capability.attributes.elementPath,
+    claim: canonicalClaim,
+    valueSet: capability.attributes.creationValueSet,
   };
 }
 
@@ -179,9 +224,13 @@ function isQueryError(error: unknown): error is Error {
   return error.message.startsWith('text ')
     || error.message.startsWith('language ')
     || error.message.startsWith('limit ')
+    || error.message.startsWith('offset ')
+    || error.message.startsWith('count ')
+    || error.message.startsWith('version ')
     || error.message.endsWith(' is required')
     || error.message.startsWith('source ')
     || error.message.startsWith('field ')
+    || error.message.startsWith('claim ')
     || error.message.startsWith('system ')
     || error.message.startsWith('code ')
     || error.message.startsWith('content-type ')
@@ -204,9 +253,10 @@ export function createTerminologyServer(options: ApiOptions) {
     const isCapabilities = request.method === 'GET' && url.pathname === '/v1/terminology/capabilities';
     const isCandidates = request.method === 'GET' && url.pathname === '/v1/terminology/candidates';
     const isLabels = request.method === 'GET' && url.pathname === '/v1/terminology/labels';
+    const isValueSetOptions = request.method === 'GET' && url.pathname === '/v1/terminology/value-set-options';
     const isReviewedMatch = request.method === 'GET' && url.pathname === '/v1/terminology/reviewed-match';
     const isReview = request.method === 'POST' && url.pathname === '/v1/terminology/reviews';
-    if (!isCapabilities && !isCandidates && !isLabels && !isReviewedMatch && !isReview) {
+    if (!isCapabilities && !isCandidates && !isLabels && !isValueSetOptions && !isReviewedMatch && !isReview) {
       send(response, 404, errorDocument('404', 'not_found', 'Route not found'));
       return;
     }
@@ -258,6 +308,11 @@ export function createTerminologyServer(options: ApiOptions) {
           } : null,
           meta: { language: input.language, displayLanguage: 'en' },
         });
+        return;
+      }
+      if (isValueSetOptions) {
+        if (!options.candidateService.expandValueSet) throw new Error('value_set_expansion_unavailable');
+        send(response, 200, await options.candidateService.expandValueSet(parseValueSetExpansionInput(url)));
         return;
       }
       const input = parseInput(url);

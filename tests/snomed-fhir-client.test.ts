@@ -4,6 +4,7 @@
  * 2. Only active expansion members become candidates, and the response records the SNOMED version used.
  * 3. Exact lookup first validates membership in that same ValueSet.
  * 4. A member may receive reviewed local text plus English display; a non-member returns undefined without $lookup.
+ * 5. Full ValueSet pages use a configured SNOMED edition for jurisdiction while preserving English fallback.
  */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -104,4 +105,82 @@ test('returns local text and English display only for an IPS ValueSet member', a
     code: '386661006', language: 'es-ES', valueSet: IpsValueSets.AllergyReaction,
   }), undefined);
   assert.equal(calls.length, callsBeforeNonMember + 1);
+});
+
+test('expands one UI page with canonical English and a configured jurisdictional SNOMED edition', async (t) => {
+  const requests: URL[] = [];
+  const upstream = createServer((request, response) => {
+    const url = new URL(request.url ?? '/', 'http://upstream.local');
+    requests.push(url);
+    const language = url.searchParams.get('displayLanguage');
+    response.writeHead(200, { 'content-type': 'application/fhir+json' });
+    response.end(JSON.stringify({
+      resourceType: 'ValueSet', url: IpsValueSets.AllergyReaction.url,
+      version: IpsValueSets.AllergyReaction.version,
+      expansion: {
+        total: 252,
+        parameter: [{ name: 'version', valueUri: 'http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20240701' }],
+        contains: [{
+          system: IpsValueSets.AllergyReaction.system, code: '39579001',
+          display: language === 'es-ES' ? 'Anafilaxia' : 'Anaphylaxis',
+        }],
+      },
+    }));
+  });
+  upstream.listen(0, '127.0.0.1');
+  await once(upstream, 'listening');
+  t.after(() => upstream.close());
+  const address = upstream.address();
+  assert(address && typeof address === 'object');
+  const client = new SnomedFhirClient({
+    baseUrl: `http://127.0.0.1:${address.port}/fhir`,
+    editionVersions: {
+      ES: 'http://snomed.info/sct/900000000000207008/version/20240701',
+    },
+  });
+
+  const page = await client.expandValueSet({
+    language: 'es-ES', jurisdiction: 'ES', offset: 0, count: 50,
+    resourceType: 'AllergyIntolerance', field: 'AllergyIntolerance.reaction.manifestation',
+    claim: 'AllergyIntolerance.manifestation', valueSet: IpsValueSets.AllergyReaction,
+  });
+
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests.map((url) => url.searchParams.get('displayLanguage')), ['en', 'es-ES']);
+  assert(requests.every((url) => url.searchParams.get('system-version') === `http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20240701`));
+  assert.deepEqual(page, {
+    total: 252, offset: 0,
+    options: [{
+      system: 'http://snomed.info/sct', code: '39579001', display: 'Anaphylaxis',
+      localizedDisplay: 'Anafilaxia', resolvedLanguage: 'es-ES', fallbackUsed: false,
+    }],
+    terminologyVersions: { 'http://snomed.info/sct': 'http://snomed.info/sct/900000000000207008/version/20240701' },
+  });
+});
+
+test('omits system-version when no jurisdictional SNOMED edition was requested', async (t) => {
+  let requestUrl: URL | undefined;
+  const upstream = createServer((request, response) => {
+    requestUrl = new URL(request.url ?? '/', 'http://upstream.local');
+    response.writeHead(200, { 'content-type': 'application/fhir+json' });
+    response.end(JSON.stringify({
+      resourceType: 'ValueSet', url: IpsValueSets.AllergyReaction.url,
+      version: IpsValueSets.AllergyReaction.version,
+      expansion: { total: 0, contains: [] },
+    }));
+  });
+  upstream.listen(0, '127.0.0.1');
+  await once(upstream, 'listening');
+  t.after(() => upstream.close());
+  const address = upstream.address();
+  assert(address && typeof address === 'object');
+  const client = new SnomedFhirClient({ baseUrl: `http://127.0.0.1:${address.port}/fhir` });
+
+  await client.expandValueSet({
+    language: 'en', offset: 0, count: 50,
+    resourceType: 'AllergyIntolerance', field: 'AllergyIntolerance.reaction.manifestation',
+    claim: 'AllergyIntolerance.manifestation', valueSet: IpsValueSets.AllergyReaction,
+  });
+
+  assert.equal(requestUrl?.searchParams.has('system-version'), false);
 });

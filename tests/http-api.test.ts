@@ -4,6 +4,7 @@
  * 2. The API validates the bounded text, locale, systems and result limit.
  * 3. Successful responses use the JSON:API media type and the historic code-to-label attributes shape.
  * 4. Invalid or unauthorized calls fail before any UMLS request is made.
+ * 5. A BFF can expand the ValueSet bound to a canonical flat claim without exposing arbitrary ValueSet URLs.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -219,4 +220,99 @@ test('passes the IPS ValueSet binding to candidate and exact-label lookups for a
     IpsValueSets.AllergyReaction,
     IpsValueSets.AllergyReaction,
   ]);
+});
+
+test('expands the IPS ValueSet selected by canonical claim with localized fallback metadata', async (t) => {
+  let expansionInput: Record<string, unknown> | undefined;
+  const server = createTerminologyServer({
+    serviceToken: 'portal-secret',
+    candidateService: {
+      search: async (input) => ({ jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: input.language } }),
+      expandValueSet: async (input) => {
+        expansionInput = input as Record<string, unknown>;
+        return {
+          jsonapi: { version: '1.1' as const },
+          data: [{
+            type: 'terminology-option' as const,
+            id: 'http://snomed.info/sct|39579001',
+            attributes: {
+              system: 'http://snomed.info/sct', code: '39579001',
+              display: 'Anaphylaxis', localizedDisplay: 'Anafilaxia',
+              resolvedLanguage: 'es', fallbackUsed: false,
+            },
+          }],
+          meta: {
+            count: 1, total: 252, offset: 0, language: 'es-ES',
+            resourceType: 'AllergyIntolerance',
+            field: 'AllergyIntolerance.reaction.manifestation',
+            claim: 'AllergyIntolerance.manifestation',
+            valueSet: IpsValueSets.AllergyReaction,
+            terminologyVersions: { 'http://snomed.info/sct': '20240701' },
+          },
+        };
+      },
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+
+  const query = new URLSearchParams({
+    language: 'es-ES', fhirVersion: 'R4', sector: 'health-care', jurisdiction: 'ES',
+    resourceType: 'AllergyIntolerance', claim: 'AllergyIntolerance.manifestation',
+    offset: '0', count: '50',
+  });
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/value-set-options?${query}`, {
+    headers: { authorization: 'Bearer portal-secret' },
+  });
+
+  assert.equal(response.status, 200);
+  const body = await response.json() as { meta: { claim: string; valueSet: unknown } };
+  assert.equal(body.meta.claim, 'AllergyIntolerance.manifestation');
+  assert.deepEqual(body.meta.valueSet, IpsValueSets.AllergyReaction);
+  assert.deepEqual(expansionInput, {
+    language: 'es-ES', jurisdiction: 'ES', offset: 0, count: 50,
+    resourceType: 'AllergyIntolerance', field: 'AllergyIntolerance.reaction.manifestation',
+    claim: 'AllergyIntolerance.manifestation', valueSet: IpsValueSets.AllergyReaction,
+  });
+});
+
+test('defaults omitted language, FHIR version and jurisdiction to English R4 international terminology', async (t) => {
+  let expansionInput: Record<string, unknown> | undefined;
+  const server = createTerminologyServer({
+    candidateService: {
+      search: async (input) => ({ jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: input.language } }),
+      expandValueSet: async (input) => {
+        expansionInput = input as Record<string, unknown>;
+        return {
+          jsonapi: { version: '1.1' as const }, data: [],
+          meta: {
+            count: 0, total: 0, offset: 0, language: 'en',
+            resourceType: input.resourceType, field: input.field, claim: input.claim,
+            valueSet: input.valueSet,
+          },
+        };
+      },
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+
+  const query = new URLSearchParams({
+    sector: 'health-care', resourceType: 'AllergyIntolerance',
+    claim: 'AllergyIntolerance.manifestation',
+  });
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/value-set-options?${query}`);
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(expansionInput, {
+    language: 'en', offset: 0, count: 50,
+    resourceType: 'AllergyIntolerance', field: 'AllergyIntolerance.reaction.manifestation',
+    claim: 'AllergyIntolerance.manifestation', valueSet: IpsValueSets.AllergyReaction,
+  });
 });

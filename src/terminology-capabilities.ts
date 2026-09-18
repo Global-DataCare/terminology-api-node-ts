@@ -25,7 +25,7 @@ export const VeterinaryTerminologyFields = Object.freeze({
   ImmunizationSite: 'Immunization.site',
 } as const);
 
-type FlatClaimProjection = Readonly<{ code: string; text: string; display: string }>;
+type FlatClaimProjection = Readonly<{ code: string; text?: string; display?: string }>;
 
 type FieldProfile = Readonly<{
   resourceType: VeterinaryTerminologyUseCase;
@@ -65,7 +65,9 @@ const FIELD_PROFILES: readonly FieldProfile[] = Object.freeze([
     code: 'AllergyIntolerance.code', text: 'AllergyIntolerance.code-text', display: 'AllergyIntolerance.code-display',
   }),
   field('AllergyIntolerance', VeterinaryTerminologyFields.AllergyReactionManifestation, TerminologySourceScopes.SnomedIps,
-    () => [TerminologySourceScopes.SnomedIps], undefined, IpsValueSets.AllergyReaction),
+    () => [TerminologySourceScopes.SnomedIps], {
+      code: 'AllergyIntolerance.manifestation',
+    }, IpsValueSets.AllergyReaction),
   primary('Immunization', VeterinaryTerminologyFields.ImmunizationVaccineCode, TerminologySourceScopes.AtcVet, {
     code: 'Immunization.vaccine-code', text: 'Immunization.vaccine-code-text', display: 'Immunization.vaccine-code-display',
   }),
@@ -110,7 +112,7 @@ export type TerminologyCapabilityResource = Readonly<{
 export function terminologyCapabilities(input: Readonly<{
   fhirVersion?: string;
   sector: string;
-  jurisdiction: string;
+  jurisdiction?: string;
   resourceType?: string;
   field?: string;
 }>): readonly TerminologyCapabilityResource[] {
@@ -120,9 +122,9 @@ export function terminologyCapabilities(input: Readonly<{
   const animalSector = sector.startsWith('animal-');
   const humanSector = sector.startsWith('health-');
   if (!animalSector && !humanSector) throw new Error('unsupported_terminology_sector');
-  const jurisdiction = input.jurisdiction.trim().toUpperCase();
+  const jurisdiction = (input.jurisdiction ?? '').trim().toUpperCase();
   const country = jurisdiction.split('-')[0] ?? '';
-  if (!/^[A-Z]{2}$/.test(country)) throw new Error('invalid_terminology_jurisdiction');
+  if (country && !/^[A-Z]{2}$/.test(country)) throw new Error('invalid_terminology_jurisdiction');
 
   return FIELD_PROFILES
     .filter((profile) => !input.resourceType || profile.resourceType === input.resourceType)
