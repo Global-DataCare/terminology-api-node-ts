@@ -26,7 +26,9 @@ test('maps the governed SNOMED_CT scope to the UMLS edition matching the request
   });
 
   assert.match(requestedUrl, /sabs=SCTSPA/);
-  assert.deepEqual(candidates.map(({ code }) => code), ['3135009']);
+  assert.deepEqual(candidates.map(({ source, code }) => ({ source, code })), [
+    { source: 'SNOMED_CT', code: '3135009' },
+  ]);
 });
 import { TerminologySourceScopes, TerminologySystems } from '../src/veterinary-use-case-policy.ts';
 

@@ -91,7 +91,12 @@ export class UmlsClient implements CandidateSource {
       const code = typeof item.ui === 'string' ? item.ui.trim() : '';
       const display = typeof item.name === 'string' ? item.name.trim() : '';
       if (!system || !code || !display || !governedSources.includes(source) || !isUsableSourceCode(source, code)) continue;
-      candidates.push({ source, system, code, display });
+      candidates.push({
+        source: this.#canonicalSourceScope(source, input.sources),
+        system,
+        code,
+        display,
+      });
       if (candidates.length >= limit) break;
     }
     return candidates;
@@ -124,5 +129,13 @@ export class UmlsClient implements CandidateSource {
       // SNOMED_GPS and ATCVET are local catalog scopes, not UMLS SAB names.
     }
     return [...new Set(resolved)];
+  }
+
+  #canonicalSourceScope(source: string, requestedScopes: readonly string[] | undefined): string {
+    if (!requestedScopes?.length || requestedScopes.includes(source)) return source;
+    if ((source === 'SCTSPA' || source === 'SNOMEDCT_US') && requestedScopes.includes('SNOMED_CT')) {
+      return 'SNOMED_CT';
+    }
+    return source;
   }
 }
