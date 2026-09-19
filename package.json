@@ -1,6 +1,6 @@
 {
   "name": "terminology-api-node-ts",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "private": true,
   "description": "Product-neutral terminology policy and candidate API",
   "license": "Apache-2.0",
@@ -22,5 +22,8 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "vet-data-utils-ts": "0.5.31"
   }
 }
