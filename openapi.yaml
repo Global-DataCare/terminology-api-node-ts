@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Terminology Candidate API
-  version: 0.2.8
+  version: 0.2.9
   description: Jurisdiction-aware terminology capabilities and candidate discovery backed by hosted UMLS, reviewed catalogs and private FHIR terminology services.
 paths:
   /health:
@@ -67,6 +67,46 @@ paths:
               schema:
                 $ref: '#/components/schemas/CandidateDocument'
         '400': { description: Invalid query }
+        '401': { description: Missing or invalid service bearer token }
+  /v1/terminology/veterinary-products:
+    get:
+      operationId: searchVeterinaryBiologicProducts
+      description: Lists authorized regional veterinary biologic products for one exact NCBI taxon. Regional identifiers, WHO ATCvet classifications and coded target diseases remain separate.
+      security:
+        - serviceBearer: []
+      parameters:
+        - name: region
+          in: query
+          required: true
+          schema: { type: string, enum: [EU-EEA, US, CA] }
+        - name: species
+          in: query
+          required: true
+          description: Exact NCBI Taxonomy code; broad labels such as poultry are not accepted as species identities.
+          schema: { type: string, pattern: '^[0-9]{1,12}$', examples: ['9615', '9685', '9796', '9913', '9823', '9940', '9925', '9031'] }
+        - name: targetDiseaseSystem
+          in: query
+          required: false
+          schema: { type: string, format: uri }
+        - name: targetDiseaseCode
+          in: query
+          required: false
+          schema: { type: string }
+        - name: text
+          in: query
+          required: false
+          schema: { type: string, minLength: 2, maxLength: 160 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Regional products matching the exact species and optional coded target disease.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/VeterinaryBiologicProductDocument' }
+        '400': { description: Invalid region, species, target disease or limit }
         '401': { description: Missing or invalid service bearer token }
   /v1/terminology/labels:
     get:
@@ -224,6 +264,69 @@ components:
       type: http
       scheme: bearer
   schemas:
+    VeterinaryBiologicProductDocument:
+      type: object
+      required: [jsonapi, data, meta]
+      properties:
+        jsonapi:
+          type: object
+          properties: { version: { const: '1.1' } }
+          required: [version]
+        data:
+          type: array
+          items:
+            type: object
+            required: [type, id, attributes]
+            properties:
+              type: { const: veterinary-biologic-product }
+              id: { type: string }
+              attributes:
+                type: object
+                required: [source, authorization, productName, tradeNames, manufacturer, species, targetDiseases, atcVetCodes, agents]
+                properties:
+                  source: { enum: [ema-upd, usda-cvb, cfia-ccvb] }
+                  authorization:
+                    type: object
+                    required: [region, identifiers]
+                    properties:
+                      region: { enum: [EU-EEA, US, CA] }
+                      identifiers:
+                        type: array
+                        minItems: 1
+                        items:
+                          type: object
+                          required: [kind, value]
+                          properties:
+                            kind: { enum: [eu-upd-product-id, usda-cvb-pcn, cfia-ccvb-number, usda-code] }
+                            value: { type: string }
+                  productName: { type: string }
+                  trueName: { type: string }
+                  tradeNames: { type: array, items: { type: string } }
+                  manufacturer: { type: string }
+                  species:
+                    type: array
+                    items:
+                      type: object
+                      required: [system, code, display]
+                      properties:
+                        system: { const: 'https://www.ncbi.nlm.nih.gov/taxonomy' }
+                        code: { type: string }
+                        display: { type: string }
+                  targetDiseases:
+                    type: array
+                    items:
+                      type: object
+                      required: [system, code]
+                      properties:
+                        system: { type: string, format: uri }
+                        code: { type: string }
+                        display: { type: string }
+                  atcVetCodes: { type: array, items: { type: string, pattern: '^QI[A-Z0-9]{0,8}$' } }
+                  agents: { type: array, items: { type: string } }
+        meta:
+          type: object
+          required: [count]
+          properties: { count: { type: integer, minimum: 0 } }
     TerminologyReviewInput:
       type: object
       required: [text, language, fhirVersion, sector, jurisdiction, resourceType, field, candidates, chosen, reviewerKind, reviewState, terminologyVersion]
