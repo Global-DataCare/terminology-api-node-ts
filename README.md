@@ -133,14 +133,13 @@ returned only where jurisdiction policy permits them. The GPS is globally
 available but intentionally omits relationships and hierarchies; its official
 content and limitations are documented by [SNOMED International](https://www.snomed.org/gps).
 
-`GET /v1/terminology/veterinary-products` is a different catalog boundary from
-ATCvet candidate lookup. It filters normalized regional authorization records
-by `region=EU-EEA|US|CA` and an exact NCBI `species` code, with optional coded
-target-disease and text filters. The deployment loads reviewed records through
-`VETERINARY_BIOLOGIC_CATALOG_FILE`; authority-specific import jobs preserve the
-source identifiers and labels from EMA UPD, USDA CVB or CFIA CCVB. The response
-never uses an ATCvet class as a product identifier and never derives
-`targetDisease` from a trade name.
+Commercial vaccine products are deliberately outside this service for the MVP.
+The caller stores the administered product as free text. The terminology
+service resolves only international coding: WHO ATCvet QI for veterinary
+immunological classes and a separate governed disease/antigen coding for
+`Immunization.target-disease`. A future barcode or regional authorization
+lookup will be a separate adapter and cannot turn a product identifier into an
+ATCvet or target-disease code.
 
 UMLS contains concept names in many languages, but coverage is source-specific:
 it is not a general-purpose machine translator. A local label is used only when

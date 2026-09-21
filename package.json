@@ -24,6 +24,7 @@
     "typescript": "^5.9.0"
   },
   "dependencies": {
-    "vet-data-utils-ts": "0.5.31"
+    "fhir-data-utils-ts": "0.1.0",
+    "sos-data-utils-ts": "0.3.5"
   }
 }

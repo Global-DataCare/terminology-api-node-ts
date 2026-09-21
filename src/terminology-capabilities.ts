@@ -1,3 +1,4 @@
+import { defineFlatSearchParameter } from 'fhir-data-utils-ts/search-parameters';
 import {
   TerminologySourceScopes,
   TerminologySystems,
@@ -113,7 +114,11 @@ export type TerminologyCapabilityResource = Readonly<{
   }>;
 }>;
 
-/** Returns only terminology-bearing fields supported for the sector and jurisdiction. */
+/**
+ * Returns governed terminology capabilities for a sector and jurisdiction.
+ * Canonical flat claims are public selectors; FHIR element paths are
+ * projection metadata and legacy compatibility coordinates derived here.
+ */
 export function terminologyCapabilities(input: Readonly<{
   fhirVersion?: string;
   sector: string;
@@ -187,6 +192,14 @@ function field(
   flatClaims?: FlatClaimProjection,
   creationValueSet?: CanonicalValueSet,
 ): FieldProfile {
+  if (flatClaims) {
+    defineFlatSearchParameter({
+      claim: flatClaims.code as `${string}.${string}`,
+      resourceType,
+      elementPath: fieldName,
+      type: 'token',
+    });
+  }
   return {
     resourceType, field: fieldName, defaultSource, sources,
     ...(flatClaims ? { flatClaims } : {}),

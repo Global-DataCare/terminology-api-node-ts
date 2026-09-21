@@ -12,6 +12,11 @@ const AtcVetImmunologicalBranchByNcbiTaxonomyId: Readonly<Record<string, string>
   '9823': 'QI09A', // pig
 })
 
+/**
+ * Returns the WHO ATCvet QI branch for one exact animal species.
+ * The NCBI identifier is channel context, not a terminology result; broad
+ * labels such as `poultry` must be resolved to an exact species beforehand.
+ */
 export function atcVetImmunologicalCodePrefixes(ncbiTaxonomyId: string): readonly string[] {
   const taxonomyId = String(ncbiTaxonomyId || '').trim()
   if (!/^\d{1,12}$/.test(taxonomyId)) throw new Error('ncbiTaxonomyId must be an exact NCBI taxonomy code')
