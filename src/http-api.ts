@@ -14,14 +14,6 @@ import type {
 } from './contracts.js';
 import { atcVetImmunologicalCodePrefixes } from './atcvet-species.js';
 import { terminologyCapabilities } from './terminology-capabilities.js';
-import {
-  VeterinaryBiologicAuthorizationRegions,
-  type VeterinaryBiologicAuthorizationRegion,
-} from 'vet-data-utils-ts/veterinary-biologic-product';
-import type {
-  VeterinaryBiologicCatalog,
-  VeterinaryBiologicCatalogSearch,
-} from './veterinary-biologic-catalog.js';
 
 type CandidateServiceLike = Readonly<{
   search(input: CandidateSearchInput): Promise<TerminologyCandidateDocument>;
@@ -33,7 +25,6 @@ type ApiOptions = Readonly<{
   candidateService: CandidateServiceLike;
   serviceToken?: string;
   reviewedMappings?: ReviewedMappingStore;
-  veterinaryBiologicCatalog?: VeterinaryBiologicCatalog;
 }>;
 
 function authorized(request: IncomingMessage, serviceToken: string | undefined): boolean {
@@ -190,34 +181,6 @@ function parseValueSetExpansionInput(url: URL): ValueSetExpansionInput {
   };
 }
 
-function parseVeterinaryBiologicInput(url: URL): VeterinaryBiologicCatalogSearch {
-  const region = (url.searchParams.get('region') ?? '').trim().toUpperCase() as VeterinaryBiologicAuthorizationRegion;
-  if (!(Object.values(VeterinaryBiologicAuthorizationRegions) as string[]).includes(region)) {
-    throw new Error('region must be EU-EEA, US or CA');
-  }
-  const speciesTaxonomyCode = (url.searchParams.get('species') ?? '').trim();
-  if (!/^\d{1,12}$/.test(speciesTaxonomyCode)) throw new Error('species must be an exact NCBI taxonomy code');
-  const targetDiseaseSystem = (url.searchParams.get('targetDiseaseSystem') ?? '').trim();
-  const targetDiseaseCode = (url.searchParams.get('targetDiseaseCode') ?? '').trim();
-  if (Boolean(targetDiseaseSystem) !== Boolean(targetDiseaseCode)) {
-    throw new Error('targetDiseaseSystem and targetDiseaseCode must be supplied together');
-  }
-  if (targetDiseaseSystem && !URL.canParse(targetDiseaseSystem)) {
-    throw new Error('targetDiseaseSystem must be an absolute URI');
-  }
-  const text = (url.searchParams.get('text') ?? '').trim();
-  if (text && (text.length < 2 || text.length > 160)) throw new Error('text must contain between 2 and 160 characters');
-  const limit = Number(url.searchParams.get('limit') ?? '20');
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('limit must be an integer from 1 to 100');
-  return {
-    region,
-    speciesTaxonomyCode,
-    ...(targetDiseaseSystem ? { targetDisease: { system: targetDiseaseSystem, code: targetDiseaseCode } } : {}),
-    ...(text ? { text } : {}),
-    limit,
-  };
-}
-
 function reviewedContext(value: Record<string, unknown>): ReviewedMappingContext {
   const sector = String(value.sector ?? '').trim();
   const fhirVersion = String(value.fhirVersion ?? '').trim();
@@ -332,9 +295,8 @@ export function createTerminologyServer(options: ApiOptions) {
     const isLabels = request.method === 'GET' && url.pathname === '/v1/terminology/labels';
     const isValueSetOptions = request.method === 'GET' && url.pathname === '/v1/terminology/value-set-options';
     const isReviewedMatch = request.method === 'GET' && url.pathname === '/v1/terminology/reviewed-match';
-    const isVeterinaryProducts = request.method === 'GET' && url.pathname === '/v1/terminology/veterinary-products';
     const isReview = request.method === 'POST' && url.pathname === '/v1/terminology/reviews';
-    if (!isCapabilities && !isCandidates && !isLabels && !isValueSetOptions && !isReviewedMatch && !isVeterinaryProducts && !isReview) {
+    if (!isCapabilities && !isCandidates && !isLabels && !isValueSetOptions && !isReviewedMatch && !isReview) {
       send(response, 404, errorDocument('404', 'not_found', 'Route not found'));
       return;
     }
@@ -371,11 +333,6 @@ export function createTerminologyServer(options: ApiOptions) {
           data,
           meta: { count: data.length, sector: input.sector, jurisdiction: input.jurisdiction },
         });
-        return;
-      }
-      if (isVeterinaryProducts) {
-        if (!options.veterinaryBiologicCatalog) throw new Error('veterinary_biologic_catalog_unavailable');
-        send(response, 200, options.veterinaryBiologicCatalog.search(parseVeterinaryBiologicInput(url)));
         return;
       }
       if (isLabels) {

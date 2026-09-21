@@ -1,3 +1,5 @@
+import type { ClinicalTerminologyCandidate } from 'sos-data-utils-ts/clinical-terminology';
+
 export type TerminologyCatalogResource = Readonly<{
   type?: string;
   id: string;
@@ -80,14 +82,8 @@ export type ValueSetOptionsDocument = Readonly<{
   }>;
 }>;
 
-export type TerminologyCandidate = Readonly<{
-  source: string;
-  system: string;
-  code: string;
-  display: string;
-  language?: string;
-  terminologyVersion?: string;
-}>;
+/** Shared SOS/Vet/UHC candidate shape; source policy remains deployment-governed. */
+export type TerminologyCandidate = ClinicalTerminologyCandidate;
 
 export interface CandidateSource {
   search(input: CandidateSearchInput): Promise<readonly TerminologyCandidate[]>;

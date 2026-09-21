@@ -87,6 +87,23 @@ test('queries only the licensed veterinary source and never substitutes full SNO
   assert.equal(requested[0]?.searchParams.get('sabs'), TerminologySourceScopes.SnomedVeterinary);
 });
 
+test('leaves a local-only ATCvet request to the catalog adapter without failing the composite search', async () => {
+  let requested = false;
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    fetch: async () => {
+      requested = true;
+      return Response.json({ result: { results: [] } });
+    },
+  });
+
+  assert.deepEqual(await client.search({
+    text: 'rabies', language: 'en', systems: [TerminologySystems.AtcVet],
+    sources: [TerminologySourceScopes.AtcVet],
+  }), []);
+  assert.equal(requested, false);
+});
+
 test('does not disclose the UMLS API key when the upstream rejects a request', async () => {
   const client = new UmlsClient({
     apiKey: 'top-secret',
