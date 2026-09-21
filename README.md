@@ -34,7 +34,8 @@ information in `meta`.
 ## Capability and candidate contracts
 
 `GET /v1/terminology/capabilities` requires `sector` and accepts optional
-`fhirVersion`, `jurisdiction`, `resourceType` and `field`. Omitted FHIR version
+`fhirVersion`, `jurisdiction`, canonical SearchParameter `claim`, and the legacy
+FHIR projection selectors `resourceType` and `field`. Omitted FHIR version
 defaults to R4; omitted jurisdiction selects globally usable/international
 terminology. The current
 implemented profile is explicitly `R4`; unsupported versions fail closed. It
@@ -57,12 +58,19 @@ expands to 252 active concepts. This count is evidence for that release, not a
 permanent constant; a terminology update must regenerate and revalidate it.
 
 `GET /v1/terminology/candidates` accepts `text`, `language`, `fhirVersion`, `sector`,
-`jurisdiction`, `resourceType`, `field`, repeated `source` and `limit` (1 to
-50). The server derives systems from the field capability and rejects source
+`jurisdiction`, canonical SearchParameter `claim`, repeated `source` and `limit`
+(1 to 50). The server derives the FHIR resource and projection element from the
+claim and rejects source
 escalation. If `source` is omitted it applies the field default. Professional
 UIs may offer only the returned sources; individual UIs may silently use the
 default. UMLS discovers hosted source codes; reviewed local catalogs provide
 catalog-scoped results. The service never translates or guesses a code.
+Animal `Immunization.vaccine-code` additionally requires the exact subject
+`ncbiTaxonomyId`; the server maps it to the applicable ATCvet `QI` species
+branch. The response keeps requested-language `text` and international English
+`display` separately under each candidate's `meta.labels` entry. The legacy
+`resourceType` plus `field` query remains temporarily accepted for existing
+clients but does not activate species filtering.
 `meta.language` is `und` when a UMLS label has no reviewed local language
 assertion, and `mul` when one resource mixes label languages.
 ValueSet-backed responses also expose `meta.terminologyVersions`, keyed by

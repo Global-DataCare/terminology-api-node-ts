@@ -73,3 +73,26 @@ test('uses WHO ATC rather than ATCvet for human allergy and immunization fields'
   assert.equal(immunization.attributes.defaultSource, 'ATC');
   assert.equal(immunization.attributes.sources.some(({ id }) => id === 'ATCVET'), false);
 });
+
+test('publishes official Immunization SearchParameter claims and keeps FHIR paths as projection metadata', () => {
+  const vaccine = terminologyCapabilities({
+    sector: 'animal-care', jurisdiction: 'CA-BC', claim: 'Immunization.vaccine-code',
+  })[0]
+  const disease = terminologyCapabilities({
+    sector: 'animal-care', jurisdiction: 'CA-BC', claim: 'Immunization.target-disease',
+  })[0]
+  assert.equal(vaccine?.id, 'Immunization.vaccine-code')
+  assert.equal(vaccine?.attributes.elementPath, 'Immunization.vaccineCode')
+  assert.deepEqual(vaccine?.attributes.flatClaims, {
+    code: 'Immunization.vaccine-code',
+    text: 'Immunization.vaccine-code-text',
+    display: 'Immunization.vaccine-code-display',
+  })
+  assert.equal(disease?.id, 'Immunization.target-disease')
+  assert.equal(disease?.attributes.elementPath, 'Immunization.protocolApplied.targetDisease')
+  assert.deepEqual(disease?.attributes.flatClaims, {
+    code: 'Immunization.target-disease',
+    text: 'Immunization.target-disease-text',
+    display: 'Immunization.target-disease-display',
+  })
+})

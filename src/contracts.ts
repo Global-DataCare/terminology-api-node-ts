@@ -24,6 +24,12 @@ export type CandidateSearchInput = Readonly<{
   /** Required creation subset; constrained fields must never fall back to an unconstrained source. */
   valueSet?: import('./ips-value-sets.js').CanonicalValueSet;
   jurisdiction?: string;
+  /** Canonical FHIR SearchParameter flat claim selected by the BFF. */
+  claim?: string;
+  /** Exact animal species context; it constrains ATCvet QI candidates. */
+  ncbiTaxonomyId?: string;
+  /** Server-derived terminology code prefixes, never caller-authored. */
+  codePrefixes?: readonly string[];
 }>;
 
 export type ValueSetExpansionInput = Readonly<{
@@ -145,6 +151,12 @@ export type TerminologySystemResource = Readonly<{
   meta: Readonly<{
     language: string;
     sources: readonly string[];
+    labels?: Readonly<Record<string, Readonly<{
+      text: string;
+      display: string;
+      textLanguage: string;
+      displayLanguage: 'en';
+    }>>>;
   }>;
 }>;
 
@@ -155,5 +167,7 @@ export type TerminologyCandidateDocument = Readonly<{
     count: number;
     language: string;
     terminologyVersions?: Readonly<Record<string, string>>;
+    claim?: string;
+    ncbiTaxonomyId?: string;
   }>;
 }>;
