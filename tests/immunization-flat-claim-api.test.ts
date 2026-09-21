@@ -13,8 +13,42 @@ import { createTerminologyServer } from '../dist/http-api.js'
 import { CandidateService } from '../dist/candidate-service.js'
 import { CatalogCandidateSource } from '../dist/catalog-candidate-source.js'
 import { atcVetImmunologicalCodePrefixes } from '../dist/atcvet-species.js'
+import { CLINICAL_TERMINOLOGY_TEST_DATA } from 'sos-data-utils-ts/clinical-terminology'
 
 const atcVet = 'http://www.whocc.no/atcvet'
+
+test('searches human influenza through WHO ATC without animal species or product lookup', async (t) => {
+  const fixture = CLINICAL_TERMINOLOGY_TEST_DATA.humanInactivatedInfluenzaVaccine
+  const catalogs = [{ language: 'es', data: [{ id: fixture.system, attributes: {
+    [fixture.code]: fixture.text,
+  }, meta: { source: fixture.scope, license: 'reviewed-test-catalog' } }] }, {
+    language: 'en', data: [{ id: fixture.system, attributes: {
+      [fixture.code]: fixture.display,
+    }, meta: { source: fixture.scope, license: 'reviewed-test-catalog' } }],
+  }]
+  const source = new CatalogCandidateSource(catalogs)
+  const server = createTerminologyServer({
+    serviceToken: 'portal-secret', candidateService: new CandidateService(source, catalogs),
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  const address = server.address()
+  assert(address && typeof address === 'object')
+  const query = new URLSearchParams({
+    text: 'gripe', language: 'es', fhirVersion: 'R4', sector: 'health-care',
+    jurisdiction: 'CA-BC', claim: 'Immunization.vaccine-code',
+  })
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?${query}`, {
+    headers: { authorization: 'Bearer portal-secret' },
+  })
+  assert.equal(response.status, 200)
+  const body = await response.json() as any
+  assert.deepEqual(body.data[0].meta.labels[fixture.code], {
+    text: fixture.text, display: fixture.display, textLanguage: 'es', displayLanguage: 'en',
+  })
+  assert.equal(body.meta.ncbiTaxonomyId, undefined)
+})
 
 test('searches canine ATCvet by flat claim and returns local text plus international display', async (t) => {
   let captured: Record<string, unknown> | undefined
