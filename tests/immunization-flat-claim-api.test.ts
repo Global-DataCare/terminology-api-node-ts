@@ -100,3 +100,39 @@ test('maps every supported exact animal species to its ATCvet immunological bran
     /no governed ATCvet immunological branch/,
   )
 })
+
+test('derives reviewed-mapping coordinates from the canonical flat claim', async (t) => {
+  let reviewedContext: Record<string, unknown> | undefined
+  const server = createTerminologyServer({
+    serviceToken: 'portal-secret',
+    reviewedMappings: {
+      findApproved: async (input) => {
+        reviewedContext = input as unknown as Record<string, unknown>
+        return undefined
+      },
+      record: async () => { throw new Error('must not record') },
+    },
+    candidateService: {
+      search: async (input) => ({
+        jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: input.language },
+      }),
+    },
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  const address = server.address()
+  assert(address && typeof address === 'object')
+  const query = new URLSearchParams({
+    text: 'body temperature', language: 'en', fhirVersion: 'R4', sector: 'animal-care',
+    jurisdiction: 'CA', claim: 'Observation.code', source: 'LNC',
+  })
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?${query}`, {
+    headers: { authorization: 'Bearer portal-secret' },
+  })
+  assert.equal(response.status, 200)
+  assert.deepEqual(reviewedContext, {
+    text: 'body temperature', language: 'en', fhirVersion: 'R4', sector: 'animal-care',
+    jurisdiction: 'CA', resourceType: 'Observation', field: 'Observation.code',
+  })
+})

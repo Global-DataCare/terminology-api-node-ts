@@ -1,6 +1,6 @@
 {
   "name": "terminology-api-node-ts",
-  "version": "0.2.11",
+  "version": "0.2.12",
   "private": true,
   "description": "Product-neutral terminology policy and candidate API",
   "license": "Apache-2.0",
