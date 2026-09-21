@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Terminology Candidate API
-  version: 0.2.10
+  version: 0.2.11
   description: Jurisdiction-aware terminology capabilities and candidate discovery backed by hosted UMLS, reviewed catalogs and private FHIR terminology services.
 paths:
   /health:
@@ -21,6 +21,7 @@ paths:
         - $ref: '#/components/parameters/Jurisdiction'
         - $ref: '#/components/parameters/ResourceTypeOptional'
         - $ref: '#/components/parameters/FieldOptional'
+        - $ref: '#/components/parameters/ClaimOptional'
       responses:
         '200':
           description: Allowed source scopes and defaults for terminology-bearing FHIR fields.
@@ -47,8 +48,14 @@ paths:
         - $ref: '#/components/parameters/FhirVersion'
         - $ref: '#/components/parameters/Sector'
         - $ref: '#/components/parameters/Jurisdiction'
-        - $ref: '#/components/parameters/ResourceType'
-        - $ref: '#/components/parameters/Field'
+        - $ref: '#/components/parameters/ClaimOptional'
+        - $ref: '#/components/parameters/ResourceTypeOptional'
+        - $ref: '#/components/parameters/FieldOptional'
+        - name: ncbiTaxonomyId
+          in: query
+          required: false
+          description: Required for animal Immunization.vaccine-code; exact NCBI Taxonomy identifier used to derive the ATCvet QI species branch.
+          schema: { type: string, pattern: '^[0-9]{1,12}$', examples: ['9615', '9685', '9796', '9913', '9823', '9940', '9925', '9031'] }
         - name: source
           in: query
           required: false
@@ -259,6 +266,12 @@ components:
       in: query
       required: false
       schema: { type: string }
+    ClaimOptional:
+      name: claim
+      in: query
+      required: false
+      description: Canonical resource-qualified FHIR SearchParameter flat claim. New clients use this selector; legacy clients may temporarily send resourceType plus field instead.
+      schema: { type: string }
   securitySchemes:
     serviceBearer:
       type: http
@@ -441,12 +454,24 @@ components:
                 properties:
                   language: { type: string }
                   sources: { type: array, items: { type: string } }
+                  labels:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required: [text, display, textLanguage, displayLanguage]
+                      properties:
+                        text: { type: string }
+                        display: { type: string }
+                        textLanguage: { type: string }
+                        displayLanguage: { const: en }
         meta:
           type: object
           required: [count, language]
           properties:
             count: { type: integer, minimum: 0 }
             language: { type: string }
+            claim: { type: string }
+            ncbiTaxonomyId: { type: string }
             terminologyVersions:
               type: object
               description: Exact code-system versions reported by the terminology server for this result set, keyed by canonical system URI.

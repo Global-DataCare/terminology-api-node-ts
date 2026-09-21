@@ -27,6 +27,7 @@ export class CatalogCandidateSource implements CandidateSource {
     const query = normalized(input.text);
     const systems = new Set(input.systems ?? []);
     const sources = new Set(input.sources ?? []);
+    const codePrefixes = input.codePrefixes ?? [];
     const candidates: Array<TerminologyCandidate & { rank: number }> = [];
 
     for (const catalog of this.#catalogs) {
@@ -37,6 +38,7 @@ export class CatalogCandidateSource implements CandidateSource {
         if (systems.size > 0 && !systems.has(resource.id)) continue;
         if (sources.size > 0 && !sources.has(source)) continue;
         for (const [code, display] of Object.entries(resource.attributes)) {
+          if (codePrefixes.length && !codePrefixes.some((prefix) => code.startsWith(prefix))) continue;
           const searchable = normalized(display);
           const index = searchable.indexOf(query);
           if (index < 0) continue;

@@ -12,6 +12,7 @@ import type {
   ValueSetExpansionInput,
   ValueSetOptionsDocument,
 } from './contracts.js';
+import { atcVetImmunologicalCodePrefixes } from './atcvet-species.js';
 import { terminologyCapabilities } from './terminology-capabilities.js';
 import {
   VeterinaryBiologicAuthorizationRegions,
@@ -72,8 +73,18 @@ function parseInput(url: URL): CandidateSearchInput {
     : capability.attributes.sources.map((source) => source.id);
   if (sources.some((source) => !allowed.has(source))) throw new Error('source is not available for this sector and jurisdiction');
   const systems = [...new Set(sources.map((source) => allowed.get(source)!))];
+  const claim = (url.searchParams.get('claim') ?? capability.attributes.flatClaims?.code ?? '').trim();
+  const ncbiTaxonomyId = (url.searchParams.get('ncbiTaxonomyId') ?? '').trim();
+  const requiresAnimalSpecies = url.searchParams.has('claim') && claim === 'Immunization.vaccine-code'
+    && capability.attributes.sector.startsWith('animal-');
+  const codePrefixes = requiresAnimalSpecies
+    ? atcVetImmunologicalCodePrefixes(ncbiTaxonomyId)
+    : undefined;
   return {
     text, language, systems, sources, limit,
+    ...(claim ? { claim } : {}),
+    ...(ncbiTaxonomyId ? { ncbiTaxonomyId } : {}),
+    ...(codePrefixes ? { codePrefixes } : {}),
     ...(url.searchParams.get('jurisdiction')?.trim()
       ? { jurisdiction: url.searchParams.get('jurisdiction')!.trim().toUpperCase() }
       : {}),
@@ -106,17 +117,26 @@ function parseCapabilityInput(url: URL, requireField: boolean) {
   const sector = (url.searchParams.get('sector') ?? '').trim();
   const fhirVersion = (url.searchParams.get('fhirVersion') ?? 'R4').trim() || 'R4';
   const jurisdiction = (url.searchParams.get('jurisdiction') ?? '').trim();
-  const resourceType = (url.searchParams.get('resourceType') ?? '').trim();
+  const claim = (url.searchParams.get('claim') ?? '').trim();
+  const claimSeparator = claim.indexOf('.');
+  if (claim && (claimSeparator < 1 || !/^[A-Z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9.-]*$/.test(claim))) {
+    throw new Error('claim must be a canonical resource-qualified flat claim');
+  }
+  const resourceType = (url.searchParams.get('resourceType') ?? (claim ? claim.slice(0, claimSeparator) : '')).trim();
   const field = (url.searchParams.get('field') ?? '').trim();
   if (!sector) throw new Error('sector is required');
   if (requireField && !resourceType) throw new Error('resourceType is required');
-  if (requireField && !field) throw new Error('field is required');
+  if (requireField && !field && !claim) throw new Error('claim is required');
+  if (claim && url.searchParams.get('resourceType') && url.searchParams.get('resourceType') !== resourceType) {
+    throw new Error('resourceType conflicts with claim');
+  }
   return {
     sector,
     fhirVersion,
     jurisdiction,
     ...(resourceType ? { resourceType } : {}),
     ...(field ? { field } : {}),
+    ...(claim ? { claim } : {}),
   };
 }
 
@@ -282,6 +302,7 @@ function isQueryError(error: unknown): error is Error {
     || error.message.startsWith('code ')
     || error.message.startsWith('region ')
     || error.message.startsWith('species ')
+    || error.message.startsWith('ncbiTaxonomyId ')
     || error.message.startsWith('targetDisease')
     || error.message.startsWith('content-type ')
     || error.message.startsWith('review ')

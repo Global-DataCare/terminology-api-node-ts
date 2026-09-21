@@ -58,6 +58,7 @@ export class CandidateService {
     const candidates = await (input.valueSet ? this.#valueSetSource! : this.#source).search(input);
     const resources = new Map<string, {
       attributes: Record<string, string>;
+      labels: Record<string, { text: string; display: string; textLanguage: string; displayLanguage: 'en' }>;
       languages: Set<string>;
       sources: Set<string>;
     }>();
@@ -76,7 +77,7 @@ export class CandidateService {
       }
       let resource = resources.get(candidate.system);
       if (!resource) {
-        resource = { attributes: {}, languages: new Set(), sources: new Set() };
+        resource = { attributes: {}, labels: {}, languages: new Set(), sources: new Set() };
         resources.set(candidate.system, resource);
       }
       resource.sources.add(candidate.source);
@@ -84,13 +85,24 @@ export class CandidateService {
       identities.add(identity);
 
       const local = this.#lookup(input.language, candidate.system, candidate.code, [candidate.source]);
+      const international = this.#lookup('en', candidate.system, candidate.code, [candidate.source]);
+      const text = local?.display ?? candidate.display;
+      const display = international?.display ?? candidate.display;
       Object.defineProperty(resource.attributes, candidate.code, {
-        value: local?.display ?? candidate.display,
+        value: text,
         enumerable: true,
         configurable: true,
         writable: true,
       });
       resource.languages.add(local?.language ?? candidate.language ?? 'und');
+      if (input.claim) {
+        resource.labels[candidate.code] = {
+          text,
+          display,
+          textLanguage: local?.language ?? candidate.language ?? 'und',
+          displayLanguage: 'en',
+        };
+      }
       count += 1;
     }
 
@@ -103,11 +115,14 @@ export class CandidateService {
         meta: {
           language: resource.languages.size === 1 ? [...resource.languages][0]! : 'mul',
           sources: [...resource.sources],
+          ...(input.claim ? { labels: resource.labels } : {}),
         },
       })),
       meta: {
         count, language: input.language,
         ...(Object.keys(terminologyVersions).length ? { terminologyVersions } : {}),
+        ...(input.claim ? { claim: input.claim } : {}),
+        ...(input.ncbiTaxonomyId ? { ncbiTaxonomyId: input.ncbiTaxonomyId } : {}),
       },
     };
   }
