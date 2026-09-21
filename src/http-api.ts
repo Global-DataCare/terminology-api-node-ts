@@ -219,11 +219,17 @@ function parseVeterinaryBiologicInput(url: URL): VeterinaryBiologicCatalogSearch
 }
 
 function reviewedContext(value: Record<string, unknown>): ReviewedMappingContext {
+  const sector = String(value.sector ?? '').trim();
+  const fhirVersion = String(value.fhirVersion ?? '').trim();
+  const jurisdiction = String(value.jurisdiction ?? '').trim();
+  const claim = String(value.claim ?? '').trim();
+  const [claimCapability] = claim ? terminologyCapabilities({ sector, fhirVersion, jurisdiction, claim }) : [];
+  if (claim && !claimCapability) throw new Error('claim is not supported for the resource type');
   const context = {
     text: String(value.text ?? '').trim(), language: String(value.language ?? '').trim(),
-    fhirVersion: String(value.fhirVersion ?? '').trim(), sector: String(value.sector ?? '').trim(),
-    jurisdiction: String(value.jurisdiction ?? '').trim(), resourceType: String(value.resourceType ?? '').trim(),
-    field: String(value.field ?? '').trim(),
+    fhirVersion, sector, jurisdiction,
+    resourceType: claimCapability?.attributes.resourceType ?? String(value.resourceType ?? '').trim(),
+    field: claimCapability?.attributes.elementPath ?? String(value.field ?? '').trim(),
   };
   if (context.text.length < 2 || context.text.length > 160) throw new Error('text must contain between 2 and 160 characters');
   if (!/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(context.language)) throw new Error('language must be a valid BCP 47 language tag');
