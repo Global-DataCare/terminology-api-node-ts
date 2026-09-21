@@ -104,9 +104,10 @@ export class UmlsClient implements CandidateSource {
 
   #resolveSources(systems: readonly string[] | undefined): string[] {
     const requested = systems?.length ? systems : Object.keys(this.#systemSources);
-    const sources = [...new Set(requested.flatMap((system) => this.#systemSources[system] ?? []))];
-    if (sources.length === 0) throw new Error('No supported terminology system was requested');
-    return sources;
+    // A composite request may deliberately target a catalog-only system such
+    // as ATCvet. This adapter contributes no candidates in that case; it must
+    // not fail the catalog adapter's otherwise valid result.
+    return [...new Set(requested.flatMap((system) => this.#systemSources[system] ?? []))];
   }
 
   #governedHostedSources(
