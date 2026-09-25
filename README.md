@@ -58,13 +58,20 @@ expands to 252 active concepts. This count is evidence for that release, not a
 permanent constant; a terminology update must regenerate and revalidate it.
 
 `GET /v1/terminology/candidates` accepts `text`, `language`, `fhirVersion`, `sector`,
-`jurisdiction`, canonical SearchParameter `claim`, repeated `source` and `limit`
-(1 to 50). The server derives the FHIR resource and projection element from the
-claim and rejects source
-escalation. If `source` is omitted it applies the field default. Professional
+`jurisdiction`, canonical SearchParameter `claim`, optional canonical `system`,
+optional non-identifying `specialty`, repeated `source` and `limit` (1 to 50).
+The server derives the FHIR resource and projection element from the claim and
+rejects source escalation. `system` narrows the already-governed source scopes;
+it cannot enable another code system. If `source` is omitted it applies the
+field default. Professional
 UIs may offer only the returned sources; individual UIs may silently use the
 default. UMLS discovers hosted source codes; reviewed local catalogs provide
-catalog-scoped results. The service never translates or guesses a code.
+catalog-scoped results. Condition searches are constrained to the UMLS
+`Disorders` semantic group. Hosted UMLS searches require every concept word and
+the adapter rejects candidates with no lexical relation to the requested
+concept. Returning no candidate is valid and preferred to presenting an
+unrelated code. `specialty` is optional context and does not weaken these
+constraints. The service never translates or guesses a code.
 Animal `Immunization.vaccine-code` additionally requires the exact subject
 `ncbiTaxonomyId`; the server maps it to the applicable ATCvet `QI` species
 branch. The response keeps requested-language `text` and international English
@@ -180,6 +187,11 @@ UMLS_CREDENTIAL_FILE=/secure/umls.txt \
 IPS_ALL_SECTIONS_FIXTURE=/workspace/gdc-common-utils-ts/fixtures/fhir-ips-bundle-all-sections.json \
 npm run test:e2e:live:file
 ```
+
+The same live gate includes workbook-derived veterinary Condition terms. It
+requires a relevant result for `sesamoid fracture` and explicitly rejects
+`Otitis externa`; mocked UMLS responses are unit-test fixtures only and are not
+accepted as live integration evidence.
 
 ## Catalog import CLI
 

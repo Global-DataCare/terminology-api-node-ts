@@ -30,6 +30,53 @@ test('maps the governed SNOMED_CT scope to the UMLS edition matching the request
     { source: 'SNOMED_CT', code: '3135009' },
   ]);
 });
+
+test('returns only candidates relevant to the concept when coding system and specialty context are supplied', async () => {
+  let requested: URL | undefined;
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    fetch: async (input) => {
+      requested = new URL(String(input));
+      return Response.json({ result: { results: [
+        // Exact standard examples are the behavior under test: a valid
+        // corneal-ulcer candidate must survive and an unrelated ear disorder
+        // from the same governed system must never reach human review.
+        { rootSource: 'SNOMEDCT_VET', ui: '91514001', name: 'Corneal ulcer' },
+        { rootSource: 'SNOMEDCT_VET', ui: '3135009', name: 'Otitis externa' },
+      ] } });
+    },
+  });
+
+  const candidates = await client.search({
+    text: 'ULCERA CORNEAL', language: 'es-ES',
+    systems: ['http://snomed.info/sct'], sources: ['SNOMEDCT_VET'],
+    specialty: 'veterinary ophthalmology', semanticGroup: 'Disorders', limit: 20,
+  });
+
+  assert.equal(requested?.searchParams.get('partialSearch'), 'false');
+  assert.equal(requested?.searchParams.get('semanticGroups'), 'Disorders');
+  assert.deepEqual(candidates.map(({ code, display }) => ({ code, display })), [
+    { code: '91514001', display: 'Corneal ulcer' },
+  ]);
+});
+
+test('returns no candidate rather than an unrelated diagnosis', async () => {
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    fetch: async () => Response.json({ result: { results: [
+      // This deliberately simulates a broken or over-broad upstream result.
+      { rootSource: 'ICD10', ui: 'H60.9', name: 'Otitis externa, unspecified' },
+    ] } }),
+  });
+
+  const candidates = await client.search({
+    text: 'FRACTURA SESAMOIDEOS', language: 'es-ES',
+    systems: ['http://hl7.org/fhir/sid/icd-10'], sources: ['ICD10'],
+    specialty: 'veterinary orthopedics', semanticGroup: 'Disorders', limit: 20,
+  });
+
+  assert.deepEqual(candidates, []);
+});
 import { TerminologySourceScopes, TerminologySystems } from '../src/veterinary-use-case-policy.ts';
 
 test('searches UMLS source codes for the requested canonical systems', async () => {

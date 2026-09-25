@@ -4,6 +4,7 @@
  * 2. The terminology service may return one or several acceptable candidates across allowed systems.
  * 3. Ambiguous inputs retain every candidate for model ranking and later human selection.
  * 4. Expected displays are English because confirmed DataConv search claims use code-display, not local free text.
+ * 5. A fixture may reject a known irrelevant candidate without inventing an unverified replacement code.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -15,8 +16,11 @@ type FixtureCase = Readonly<{
   sector: 'animal-care' | 'health-care';
   resourceType: string;
   field: string;
+  codingSystem?: string;
+  specialty?: string;
   ambiguityExpected: boolean;
   acceptableCandidates: readonly Readonly<{ system: string; code: string; display: string }>[];
+  forbiddenCandidateDisplays?: readonly string[];
 }>;
 
 test('workbook fixture preserves one-or-many governed candidate expectations', async () => {
@@ -27,8 +31,12 @@ test('workbook fixture preserves one-or-many governed candidate expectations', a
   for (const item of document.data) {
     assert.ok(item.id && item.text && item.resourceType && item.field);
     assert.equal(item.field, `${item.resourceType}.code`);
-    assert.ok(item.acceptableCandidates.length >= 1);
-    assert.equal(item.ambiguityExpected, item.acceptableCandidates.length > 1);
+    assert.ok(item.acceptableCandidates.length >= 1 || (item.forbiddenCandidateDisplays?.length ?? 0) >= 1);
+    if (item.acceptableCandidates.length) {
+      assert.equal(item.ambiguityExpected, item.acceptableCandidates.length > 1);
+    }
+    if (item.codingSystem) assert.match(item.codingSystem, /^https?:\/\//);
+    if (item.specialty) assert.match(item.specialty, /^[\x20-\x7E]+$/);
     for (const candidate of item.acceptableCandidates) {
       assert.match(candidate.system, /^https?:\/\//);
       assert.ok(candidate.code.trim());
@@ -43,4 +51,10 @@ test('workbook fixture preserves one-or-many governed candidate expectations', a
     otitis.acceptableCandidates.map(({ display }) => display),
     ['Otitis media', 'Otitis externa'],
   );
+
+  const fracture = document.data.find(({ id }) => id === 'veterinary-sesamoid-fracture');
+  assert.ok(fracture);
+  assert.equal(fracture.codingSystem, 'http://snomed.info/sct');
+  assert.equal(fracture.specialty, 'veterinary orthopedics');
+  assert.deepEqual(fracture.forbiddenCandidateDisplays, ['Otitis externa']);
 });
