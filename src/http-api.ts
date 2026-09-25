@@ -50,19 +50,29 @@ function errorDocument(status: string, code: string, detail: string): unknown {
 function parseInput(url: URL): CandidateSearchInput {
   const text = (url.searchParams.get('text') ?? '').trim();
   const language = (url.searchParams.get('language') ?? 'en').trim() || 'en';
+  const system = (url.searchParams.get('system') ?? '').trim();
+  const specialty = (url.searchParams.get('specialty') ?? '').trim();
   const rawLimit = url.searchParams.get('limit');
   const limit = rawLimit === null ? 20 : Number(rawLimit);
   if (text.length < 2 || text.length > 160) throw new Error('text must contain between 2 and 160 characters');
   if (!/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language)) throw new Error('language must be a valid BCP 47 language tag');
+  if (system && !URL.canParse(system)) throw new Error('system must be an absolute URI');
+  if (specialty.length > 100 || /[\u0000-\u001F\u007F]/.test(specialty)) {
+    throw new Error('specialty must contain at most 100 printable characters');
+  }
   if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error('limit must be an integer from 1 to 50');
   const [capability] = terminologyCapabilities(parseCapabilityInput(url, true));
   if (!capability) throw new Error('field is not supported for the resource type');
   const requestedSources = [...new Set(url.searchParams.getAll('source').map((value) => value.trim()).filter(Boolean))];
   const allowed = new Map<string, string>(capability.attributes.sources.map((source) => [source.id, source.system]));
-  const sources = requestedSources.length
+  let sources = requestedSources.length
     ? requestedSources
     : capability.attributes.sources.map((source) => source.id);
   if (sources.some((source) => !allowed.has(source))) throw new Error('source is not available for this sector and jurisdiction');
+  if (system) {
+    sources = sources.filter((source) => allowed.get(source) === system);
+    if (!sources.length) throw new Error('system is not available for this sector and jurisdiction');
+  }
   const systems = [...new Set(sources.map((source) => allowed.get(source)!))];
   const claim = (url.searchParams.get('claim') ?? capability.attributes.flatClaims?.code ?? '').trim();
   const ncbiTaxonomyId = (url.searchParams.get('ncbiTaxonomyId') ?? '').trim();
@@ -73,6 +83,9 @@ function parseInput(url: URL): CandidateSearchInput {
     : undefined;
   return {
     text, language, systems, sources, limit,
+    ...(system ? { system } : {}),
+    ...(specialty ? { specialty } : {}),
+    ...(capability.attributes.resourceType === 'Condition' ? { semanticGroup: 'Disorders' } : {}),
     ...(claim ? { claim } : {}),
     ...(ncbiTaxonomyId ? { ncbiTaxonomyId } : {}),
     ...(codePrefixes ? { codePrefixes } : {}),

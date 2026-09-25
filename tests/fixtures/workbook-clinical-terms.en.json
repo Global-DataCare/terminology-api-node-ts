@@ -49,10 +49,25 @@
       "sector": "animal-care",
       "resourceType": "Condition",
       "field": "Condition.code",
+      "codingSystem": "http://snomed.info/sct",
+      "specialty": "veterinary ophthalmology",
       "ambiguityExpected": false,
       "acceptableCandidates": [
         { "system": "http://snomed.info/sct", "code": "91514001", "display": "Corneal ulcer" }
       ]
+    },
+    {
+      "id": "veterinary-sesamoid-fracture",
+      "text": "FRACTURA SESAMOIDEOS",
+      "lookupTextEnglish": "sesamoid fracture",
+      "sector": "animal-care",
+      "resourceType": "Condition",
+      "field": "Condition.code",
+      "codingSystem": "http://snomed.info/sct",
+      "specialty": "veterinary orthopedics",
+      "ambiguityExpected": true,
+      "acceptableCandidates": [],
+      "forbiddenCandidateDisplays": ["Otitis externa"]
     },
     {
       "id": "veterinary-conjunctivitis",

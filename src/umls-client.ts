@@ -18,6 +18,26 @@ type UmlsSearchResult = Readonly<{
   name?: unknown;
 }>;
 
+const SEARCH_STOP_WORDS = new Set([
+  'and', 'con', 'del', 'des', 'de', 'el', 'en', 'for', 'la', 'las', 'los', 'of', 'the', 'with',
+]);
+
+function comparableTokens(value: string): readonly string[] {
+  return (value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) ?? [])
+    .filter((token) => token.length >= 3 && !SEARCH_STOP_WORDS.has(token));
+}
+
+function sharesClinicalTerm(text: string, code: string, display: string): boolean {
+  if (text.trim().toLowerCase() === code.trim().toLowerCase()) return true;
+  const requested = comparableTokens(text);
+  const candidate = comparableTokens(display);
+  return requested.some((left) => candidate.some((right) => {
+    if (left === right || left.includes(right) || right.includes(left)) return true;
+    const sharedPrefixLength = Math.min(5, left.length, right.length);
+    return sharedPrefixLength >= 4 && left.slice(0, sharedPrefixLength) === right.slice(0, sharedPrefixLength);
+  }));
+}
+
 function isUsableSourceCode(source: string, code: string): boolean {
   if (source === 'LNC') return /^\d{1,7}-[\dX]$/.test(code);
   if (source === 'ICD10' || source === 'ICD10CM') {
@@ -72,11 +92,14 @@ export class UmlsClient implements CandidateSource {
     url.searchParams.set('string', input.text);
     url.searchParams.set('returnIdType', 'code');
     url.searchParams.set('searchType', 'words');
-    url.searchParams.set('partialSearch', 'true');
+    // UMLS documents that `words` requires every query word; partial search
+    // deliberately relaxes that invariant and can surface unrelated terms.
+    url.searchParams.set('partialSearch', 'false');
     url.searchParams.set('includeObsolete', 'false');
     url.searchParams.set('includeSuppressible', 'false');
     url.searchParams.set('pageSize', '200');
     url.searchParams.set('sabs', governedSources.join(','));
+    if (input.semanticGroup) url.searchParams.set('semanticGroups', input.semanticGroup);
     url.searchParams.set('apiKey', this.#apiKey);
 
     const response = await this.#fetch(url, { headers: { accept: 'application/json' } });
@@ -90,7 +113,8 @@ export class UmlsClient implements CandidateSource {
       const system = this.#sourceSystems.get(source);
       const code = typeof item.ui === 'string' ? item.ui.trim() : '';
       const display = typeof item.name === 'string' ? item.name.trim() : '';
-      if (!system || !code || !display || !governedSources.includes(source) || !isUsableSourceCode(source, code)) continue;
+      if (!system || !code || !display || !governedSources.includes(source)
+        || !isUsableSourceCode(source, code) || !sharesClinicalTerm(input.text, code, display)) continue;
       candidates.push({
         source: this.#canonicalSourceScope(source, input.sources),
         system,

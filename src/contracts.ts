@@ -20,6 +20,12 @@ export type CandidateSearchInput = Readonly<{
   text: string;
   language: string;
   systems?: readonly string[];
+  /** Optional canonical Coding.system URI selected by the caller. */
+  system?: string;
+  /** Optional non-identifying clinical specialty context used by candidate sources. */
+  specialty?: string;
+  /** Server-derived UMLS semantic group for the governed FHIR resource family. */
+  semanticGroup?: string;
   /** Exact source scopes selected by the governed use-case policy. */
   sources?: readonly string[];
   limit?: number;
