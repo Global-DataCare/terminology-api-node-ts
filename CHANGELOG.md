@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add animal-only candidate discovery for the FHIR `Patient` animal breed
+  extension. Member jurisdictions may use their configured SNOMED CT and
+  veterinary-extension sources in addition to GPS; human-health sectors fail
+  closed for this field.
 - Release `0.2.16` with a `Recreate` deployment strategy for the single API
   replica, preventing a rolling-surge deadlock on its ReadWriteOnce catalog
   volume during immutable-image promotion.

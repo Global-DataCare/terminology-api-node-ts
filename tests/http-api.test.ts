@@ -12,6 +12,7 @@ import { once } from 'node:events';
 import { createTerminologyServer } from '../dist/http-api.js';
 import { TerminologySourceScopes } from '../dist/veterinary-use-case-policy.js';
 import { IpsValueSets } from '../dist/ips-value-sets.js';
+import { VeterinaryTerminologyFields } from '../dist/terminology-capabilities.js';
 
 test('serves an authenticated JSON:API candidate response', async (t) => {
   let calls = 0;
@@ -56,6 +57,35 @@ test('serves an authenticated JSON:API candidate response', async (t) => {
     meta: { count: 1, language: 'es-ES' },
   });
   assert.equal(calls, 1);
+});
+
+test('searches an animal breed without exposing that demographic vocabulary to human care', async (t) => {
+  let searchInput: Record<string, unknown> | undefined;
+  const server = createTerminologyServer({
+    serviceToken: 'portal-secret',
+    candidateService: {
+      search: async (input) => {
+        searchInput = input as Record<string, unknown>;
+        return { jsonapi: { version: '1.1' as const }, data: [], meta: { count: 0, language: input.language } };
+      },
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  const breedQuery = new URLSearchParams({
+    text: 'labrador retriever', language: 'en', fhirVersion: 'R4', sector: 'animal-care',
+    jurisdiction: 'CA-BC', resourceType: 'Patient', field: VeterinaryTerminologyFields.PatientAnimalBreed,
+  });
+  const headers = { authorization: 'Bearer portal-secret' };
+  const animal = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?${breedQuery}`, { headers });
+  assert.equal(animal.status, 200);
+  assert.deepEqual(searchInput?.sources, ['SNOMED_GPS', 'SNOMED_CT', 'SNOMEDCT_VET']);
+  breedQuery.set('sector', 'health-care');
+  const human = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?${breedQuery}`, { headers });
+  assert.equal(human.status, 400);
 });
 
 test('serves exact local and English labels through the governed code lookup route', async (t) => {

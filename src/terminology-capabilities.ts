@@ -10,6 +10,7 @@ import {
 import { IpsValueSets, type CanonicalValueSet } from './ips-value-sets.js';
 
 export const VeterinaryTerminologyFields = Object.freeze({
+  PatientAnimalBreed: 'Patient.extension:animal.extension:breed',
   ConditionCode: 'Condition.code',
   ConditionSeverity: 'Condition.severity',
   ProcedureCode: 'Procedure.code',
@@ -36,6 +37,7 @@ type FieldProfile = Readonly<{
   sources(useCaseSources: readonly TerminologySourceScope[], countryCode: string, sector: string): readonly TerminologySourceScope[];
   flatClaims?: FlatClaimProjection;
   creationValueSet?: CanonicalValueSet;
+  animalOnly?: boolean;
 }>;
 
 const snomedOnly = (sources: readonly TerminologySourceScope[]) => sources.filter(
@@ -45,6 +47,7 @@ const snomedOnly = (sources: readonly TerminologySourceScope[]) => sources.filte
 );
 
 const FIELD_PROFILES: readonly FieldProfile[] = Object.freeze([
+  field('Patient', VeterinaryTerminologyFields.PatientAnimalBreed, TerminologySourceScopes.SnomedGps, snomedOnly, undefined, undefined, true),
   primary('Condition', VeterinaryTerminologyFields.ConditionCode, TerminologySourceScopes.SnomedGps, {
     code: 'Condition.code', text: 'Condition.code-text', display: 'Condition.code-display',
   }),
@@ -142,6 +145,7 @@ export function terminologyCapabilities(input: Readonly<{
   if (country && !/^[A-Z]{2}$/.test(country)) throw new Error('invalid_terminology_jurisdiction');
 
   return FIELD_PROFILES
+    .filter((profile) => animalSector || !profile.animalOnly)
     .filter((profile) => !input.resourceType || profile.resourceType === input.resourceType)
     .filter((profile) => !input.field || profile.field === input.field)
     .filter((profile) => !input.claim || profile.flatClaims?.code === input.claim)
@@ -197,6 +201,7 @@ function field(
   sources: FieldProfile['sources'],
   flatClaims?: FlatClaimProjection,
   creationValueSet?: CanonicalValueSet,
+  animalOnly?: boolean,
 ): FieldProfile {
   if (flatClaims) {
     defineFlatSearchParameter({
@@ -210,5 +215,6 @@ function field(
     resourceType, field: fieldName, defaultSource, sources,
     ...(flatClaims ? { flatClaims } : {}),
     ...(creationValueSet ? { creationValueSet } : {}),
+    ...(animalOnly ? { animalOnly: true } : {}),
   };
 }

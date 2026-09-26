@@ -18,6 +18,7 @@ const nonMemberCountry = 'MX';
 
 test('governs every veterinary coded resource in a SNOMED member country', () => {
   const expected = {
+    Patient: ['SNOMED_GPS', 'SNOMED_CT', 'SNOMEDCT_VET'],
     Condition: ['SNOMED_GPS', 'SNOMED_CT', 'SNOMEDCT_VET', 'ICD10'],
     Procedure: ['SNOMED_GPS', 'SNOMED_CT', 'SNOMEDCT_VET'],
     DiagnosticReport: ['LNC'],
@@ -34,6 +35,7 @@ test('governs every veterinary coded resource in a SNOMED member country', () =>
 
 test('never exposes the veterinary extension in a non-member country', () => {
   const expected = {
+    Patient: ['SNOMED_GPS'],
     Condition: ['SNOMED_GPS', 'ICD10'],
     Procedure: ['SNOMED_GPS'],
     DiagnosticReport: ['LNC'],

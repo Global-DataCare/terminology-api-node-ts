@@ -72,6 +72,14 @@ the adapter rejects candidates with no lexical relation to the requested
 concept. Returning no candidate is valid and preferred to presenting an
 unrelated code. `specialty` is optional context and does not weaken these
 constraints. The service never translates or guesses a code.
+Animal demographics use the same candidate boundary without pretending that a
+breed is an NCBI species. `Patient.extension:animal.extension:breed` follows the
+FHIR animal extension and returns reviewable SNOMED candidates only for an
+`animal-*` sector. The portal may retain entered text when no governed candidate
+is available, but a selected candidate must preserve its coding system, code
+and display separately. SNOMED CT and its veterinary extension remain subject
+to deployment jurisdiction and licensing policy; this service never embeds a
+private dog-breed list in an application.
 Animal `Immunization.vaccine-code` additionally requires the exact subject
 `ncbiTaxonomyId`; the server maps it to the applicable ATCvet `QI` species
 branch. The response keeps requested-language `text` and international English

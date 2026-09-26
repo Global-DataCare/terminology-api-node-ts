@@ -20,6 +20,7 @@ export const TerminologySourceScopes = Object.freeze({
 export type TerminologySourceScope = typeof TerminologySourceScopes[keyof typeof TerminologySourceScopes];
 
 export const VeterinaryTerminologyUseCases = Object.freeze([
+  'Patient',
   'Condition',
   'Procedure',
   'DiagnosticReport',
@@ -72,6 +73,9 @@ export function veterinaryCandidatePolicy(
     : [TerminologySourceScopes.SnomedGps] as const;
   let sources: readonly TerminologySourceScope[];
   switch (useCase) {
+    case 'Patient':
+      sources = snomed;
+      break;
     case 'Condition':
       sources = [...snomed, TerminologySourceScopes.Icd10];
       break;
@@ -112,6 +116,9 @@ export function humanCandidatePolicy(
     : [TerminologySourceScopes.SnomedGps] as const;
   let sources: readonly TerminologySourceScope[];
   switch (useCase) {
+    case 'Patient':
+      sources = snomed;
+      break;
     case 'Condition':
       sources = [...snomed, TerminologySourceScopes.Icd10];
       break;
