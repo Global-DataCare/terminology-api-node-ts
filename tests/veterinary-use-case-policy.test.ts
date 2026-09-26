@@ -24,6 +24,7 @@ test('governs every veterinary coded resource in a SNOMED member country', () =>
     Observation: ['LNC'],
     AllergyIntolerance: ['SNOMED_GPS', 'SNOMED_CT', 'SNOMEDCT_VET', 'ATCVET'],
     Immunization: ['ATCVET', 'SNOMED_GPS', 'SNOMED_CT', 'SNOMEDCT_VET'],
+    MedicationStatement: ['ATCVET', 'SNOMED_GPS', 'SNOMED_CT', 'SNOMEDCT_VET'],
   } as const;
 
   for (const useCase of VeterinaryTerminologyUseCases) {
@@ -39,6 +40,7 @@ test('never exposes the veterinary extension in a non-member country', () => {
     Observation: ['LNC'],
     AllergyIntolerance: ['SNOMED_GPS', 'ATCVET'],
     Immunization: ['ATCVET', 'SNOMED_GPS'],
+    MedicationStatement: ['ATCVET', 'SNOMED_GPS'],
   } as const;
 
   for (const useCase of VeterinaryTerminologyUseCases) {

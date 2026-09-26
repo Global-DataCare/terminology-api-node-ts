@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add governed `MedicationStatement.code` exact-label and candidate capability:
+  veterinary sectors use WHO ATCvet by default and human-health sectors use
+  WHO ATC, while preserving the jurisdiction-allowed SNOMED sources.
+
 ## 0.2.5 - 2026-09-15
 
 - Add a low-cost, append-only reviewed mapping dataset shared by every channel.

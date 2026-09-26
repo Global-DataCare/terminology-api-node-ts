@@ -24,6 +24,7 @@ export const VeterinaryTerminologyFields = Object.freeze({
   ImmunizationReasonCode: 'Immunization.reasonCode',
   ImmunizationTargetDisease: 'Immunization.protocolApplied.targetDisease',
   ImmunizationSite: 'Immunization.site',
+  MedicationStatementCode: 'MedicationStatement.code',
 } as const);
 
 type FlatClaimProjection = Readonly<{ code: string; text?: string; display?: string }>;
@@ -80,6 +81,9 @@ const FIELD_PROFILES: readonly FieldProfile[] = Object.freeze([
     code: 'Immunization.target-disease', text: 'Immunization.target-disease-text', display: 'Immunization.target-disease-display',
   }),
   field('Immunization', VeterinaryTerminologyFields.ImmunizationSite, TerminologySourceScopes.SnomedGps, snomedOnly),
+  primary('MedicationStatement', VeterinaryTerminologyFields.MedicationStatementCode, TerminologySourceScopes.AtcVet, {
+    code: 'MedicationStatement.code', text: 'MedicationStatement.code-text', display: 'MedicationStatement.code-display',
+  }),
 ]);
 
 const SOURCE_SYSTEM: Readonly<Record<TerminologySourceScope, string>> = Object.freeze({
@@ -166,7 +170,9 @@ export function terminologyCapabilities(input: Readonly<{
           elementPath: profile.field,
           ...(profile.flatClaims ? { flatClaims: profile.flatClaims } : {}),
           ...(profile.creationValueSet ? { creationValueSet: profile.creationValueSet } : {}),
-          defaultSource: humanSector && profile.resourceType === 'Immunization'
+          defaultSource: humanSector && (
+            profile.resourceType === 'Immunization' || profile.resourceType === 'MedicationStatement'
+          )
             ? TerminologySourceScopes.Atc
             : profile.defaultSource,
           sources,

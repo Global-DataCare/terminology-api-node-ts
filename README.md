@@ -78,6 +78,10 @@ branch. The response keeps requested-language `text` and international English
 `display` separately under each candidate's `meta.labels` entry. The legacy
 `resourceType` plus `field` query remains temporarily accepted for existing
 clients but does not activate species filtering.
+`MedicationStatement.code` uses the same canonical token contract. Animal
+sectors default to WHO ATCvet and human-health sectors default to WHO ATC;
+exact-label responses keep requested-language `text` separate from the English
+`display` used by normalized research projections.
 `meta.language` is `und` when a UMLS label has no reviewed local language
 assertion, and `mul` when one resource mixes label languages.
 ValueSet-backed responses also expose `meta.terminologyVersions`, keyed by
