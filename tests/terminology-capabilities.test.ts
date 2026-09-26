@@ -37,6 +37,25 @@ test('returns field-level capabilities for all veterinary creation use cases', (
   }
 });
 
+test('offers animal breed candidates through the FHIR animal extension only to animal sectors', () => {
+  const animal = terminologyCapabilities({
+    fhirVersion: 'R4', sector: 'animal-care', jurisdiction: 'CA-BC',
+    resourceType: 'Patient', field: VeterinaryTerminologyFields.PatientAnimalBreed,
+  })[0];
+  const human = terminologyCapabilities({
+    fhirVersion: 'R4', sector: 'health-care', jurisdiction: 'CA-BC',
+    resourceType: 'Patient', field: VeterinaryTerminologyFields.PatientAnimalBreed,
+  })[0];
+  assert(animal);
+  assert.equal(animal.attributes.defaultSource, TerminologySourceScopes.SnomedGps);
+  assert.deepEqual(animal.attributes.sources.map(({ id }) => id), [
+    TerminologySourceScopes.SnomedGps,
+    TerminologySourceScopes.SnomedCt,
+    TerminologySourceScopes.SnomedVeterinary,
+  ]);
+  assert.equal(human, undefined);
+});
+
 test('publishes medication code claims with ATCvet for animals and ATC for human care', () => {
   const animal = terminologyCapabilities({
     sector: 'animal-care', jurisdiction: 'ES', claim: 'MedicationStatement.code',
