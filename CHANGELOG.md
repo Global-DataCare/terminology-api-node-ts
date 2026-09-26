@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Release `0.2.15` with reproducible registry dependencies: consume the
+  published `fhir-data-utils-ts@0.3.4` and `sos-data-utils-ts@0.3.9` artifacts
+  and remove the stale lockfile graph that prevented a clean staging build.
 - Add governed `MedicationStatement.code` exact-label and candidate capability:
   veterinary sectors use WHO ATCvet by default and human-health sectors use
   WHO ATC, while preserving the jurisdiction-allowed SNOMED sources.

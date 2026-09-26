@@ -8,6 +8,6 @@ test('keeps product packages outside the terminology dependency graph', () => {
   assert.equal(manifest.dependencies?.['vet-data-utils-ts'], undefined)
   assert.equal(manifest.dependencies?.['gdc-common-utils-ts'], undefined)
   assert.equal(manifest.dependencies?.['uhc-data-utils-ts'], undefined)
-  assert.equal(manifest.dependencies?.['fhir-data-utils-ts'], '0.1.0')
-  assert.equal(manifest.dependencies?.['sos-data-utils-ts'], '0.3.5')
+  assert.equal(manifest.dependencies?.['fhir-data-utils-ts'], '0.3.4')
+  assert.equal(manifest.dependencies?.['sos-data-utils-ts'], '0.3.9')
 })
