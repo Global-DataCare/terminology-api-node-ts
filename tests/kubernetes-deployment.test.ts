@@ -18,4 +18,12 @@ test('declares a numeric non-root identity for the terminology container', async
   assert.match(deployment, /SNOMED_FHIR_BASE_URL/);
 });
 
+test('recreates the single terminology pod because its catalog PVC is ReadWriteOnce', async () => {
+  const deployment = await readFile(new URL('../deploy/kubernetes.yaml', import.meta.url), 'utf8');
+
+  assert.match(deployment, /strategy:\s*\n\s*type:\s*Recreate/);
+  assert.doesNotMatch(deployment, /rollingUpdate:/);
+  assert.match(deployment, /accessModes:\s*\[ReadWriteOnce\]/);
+});
+
 
