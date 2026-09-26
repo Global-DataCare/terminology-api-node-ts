@@ -26,6 +26,7 @@ export const VeterinaryTerminologyUseCases = Object.freeze([
   'Observation',
   'AllergyIntolerance',
   'Immunization',
+  'MedicationStatement',
 ] as const);
 
 export type VeterinaryTerminologyUseCase = typeof VeterinaryTerminologyUseCases[number];
@@ -90,6 +91,9 @@ export function veterinaryCandidatePolicy(
       // https://atcddd.fhi.no/atcvet/atcvet_index/?code=QI
       sources = [TerminologySourceScopes.AtcVet, ...snomed];
       break;
+    case 'MedicationStatement':
+      sources = [TerminologySourceScopes.AtcVet, ...snomed];
+      break;
   }
   return {
     sources: Object.freeze([...sources]),
@@ -122,6 +126,9 @@ export function humanCandidatePolicy(
       sources = [...snomed, TerminologySourceScopes.Atc];
       break;
     case 'Immunization':
+      sources = [TerminologySourceScopes.Atc, ...snomed];
+      break;
+    case 'MedicationStatement':
       sources = [TerminologySourceScopes.Atc, ...snomed];
       break;
   }

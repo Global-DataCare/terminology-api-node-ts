@@ -21,6 +21,7 @@ test('returns field-level capabilities for all veterinary creation use cases', (
     ['Observation', VeterinaryTerminologyFields.ObservationCode, TerminologySourceScopes.Loinc],
     ['AllergyIntolerance', VeterinaryTerminologyFields.AllergyIntoleranceCode, TerminologySourceScopes.SnomedGps],
     ['Immunization', VeterinaryTerminologyFields.ImmunizationVaccineCode, TerminologySourceScopes.AtcVet],
+    ['MedicationStatement', VeterinaryTerminologyFields.MedicationStatementCode, TerminologySourceScopes.AtcVet],
   ] as const;
 
   for (const [resourceType, field, defaultSource] of cases) {
@@ -34,6 +35,23 @@ test('returns field-level capabilities for all veterinary creation use cases', (
     assert.equal(capability.attributes.flatClaims.code.startsWith(`${resourceType}.`), true);
     assert.equal(capability.attributes.flatClaims.display.endsWith('-display'), true);
   }
+});
+
+test('publishes medication code claims with ATCvet for animals and ATC for human care', () => {
+  const animal = terminologyCapabilities({
+    sector: 'animal-care', jurisdiction: 'ES', claim: 'MedicationStatement.code',
+  })[0];
+  const human = terminologyCapabilities({
+    sector: 'health-care', jurisdiction: 'ES', claim: 'MedicationStatement.code',
+  })[0];
+  assert(animal && human);
+  assert.equal(animal.attributes.defaultSource, TerminologySourceScopes.AtcVet);
+  assert.equal(human.attributes.defaultSource, TerminologySourceScopes.Atc);
+  assert.deepEqual(animal.attributes.flatClaims, {
+    code: 'MedicationStatement.code',
+    text: 'MedicationStatement.code-text',
+    display: 'MedicationStatement.code-display',
+  });
 });
 
 test('offers GPS globally but the veterinary extension only in a member jurisdiction', () => {
