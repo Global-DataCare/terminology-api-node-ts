@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Release `0.2.16` with a `Recreate` deployment strategy for the single API
+  replica, preventing a rolling-surge deadlock on its ReadWriteOnce catalog
+  volume during immutable-image promotion.
 - Release `0.2.15` with reproducible registry dependencies: consume the
   published `fhir-data-utils-ts@0.3.4` and `sos-data-utils-ts@0.3.9` artifacts
   and remove the stale lockfile graph that prevented a clean staging build.
