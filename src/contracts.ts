@@ -1,7 +1,7 @@
 import type { ClinicalTerminologyCandidate } from 'sos-data-utils-ts/clinical-terminology';
 
 export type TerminologyCatalogResource = Readonly<{
-  type?: string;
+  type?: 'terminology-system' | 'terminology-value-set';
   id: string;
   language?: string;
   attributes: Readonly<Record<string, string>>;

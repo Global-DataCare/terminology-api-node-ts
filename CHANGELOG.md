@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Release `0.2.17` with authenticated immutable manifest and snapshot routes
+  for BFF and native-app offline caches. Each `data[]` entry remains one
+  CodeSystem or ValueSet in one language; `attributes` remains a plain
+  `code -> value` map and `meta.flatClaims` declares applicable editors.
+
 - Add animal-only candidate discovery for the FHIR `Patient` animal breed
   extension. Member jurisdictions may use their configured SNOMED CT and
   veterinary-extension sources in addition to GPS; human-health sectors fail

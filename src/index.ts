@@ -7,6 +7,7 @@ import { EncryptedFileReviewedMappingStore } from './reviewed-mapping-store.js';
 import { UmlsClient } from './umls-client.js';
 import { SnomedFhirClient } from './snomed-fhir-client.js';
 import { parseSnomedEditionVersions } from './snomed-edition-config.js';
+import { buildTerminologySnapshotDistribution } from './snapshot-distribution.js';
 
 const apiKey = process.env.UMLS_API_KEY?.trim();
 if (!apiKey) throw new Error('UMLS_API_KEY is required');
@@ -15,6 +16,19 @@ if (process.env.NODE_ENV === 'production' && !process.env.TERMINOLOGY_SERVICE_TO
 }
 const catalogDirectory = process.env.TERMINOLOGY_CATALOG_DIR?.trim() ?? './catalogs';
 const catalogs = await loadCatalogDirectory(catalogDirectory);
+const snapshotPublicBaseUrl = process.env.TERMINOLOGY_PUBLIC_BASE_URL?.trim();
+const snapshotProfile = snapshotPublicBaseUrl ? {
+  sector: requiredSnapshotSetting('TERMINOLOGY_SNAPSHOT_SECTOR'),
+  jurisdiction: requiredSnapshotSetting('TERMINOLOGY_SNAPSHOT_JURISDICTION'),
+  release: requiredSnapshotSetting('TERMINOLOGY_SNAPSHOT_RELEASE'),
+} : undefined;
+const snapshotDistribution = snapshotProfile ? buildTerminologySnapshotDistribution({
+  catalogs,
+  ...snapshotProfile,
+  fhirVersion: 'R4',
+  generatedAt: new Date().toISOString(),
+  downloadUrl: new URL('/v1/terminology/snapshot', snapshotPublicBaseUrl).toString(),
+}) : undefined;
 const source = new UmlsClient({
   apiKey,
   ...(process.env.UMLS_BASE_URL ? { baseUrl: process.env.UMLS_BASE_URL } : {}),
@@ -42,6 +56,7 @@ const reviewedMappings = reviewedMappingKey
   : undefined;
 const server = createTerminologyServer({
   candidateService: new CandidateService(candidateSource, catalogs, snomedValueSets),
+  ...(snapshotDistribution ? { snapshotDistribution } : {}),
   ...(reviewedMappings ? { reviewedMappings } : {}),
   ...(process.env.TERMINOLOGY_SERVICE_TOKEN
     ? { serviceToken: process.env.TERMINOLOGY_SERVICE_TOKEN }
@@ -49,3 +64,9 @@ const server = createTerminologyServer({
 });
 const port = Number(process.env.PORT ?? 8080);
 server.listen(port, '0.0.0.0');
+
+function requiredSnapshotSetting(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`${name} is required when TERMINOLOGY_PUBLIC_BASE_URL is configured`);
+  return value;
+}

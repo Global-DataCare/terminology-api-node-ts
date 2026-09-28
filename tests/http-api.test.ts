@@ -5,6 +5,7 @@
  * 3. Successful responses use the JSON:API media type and the historic code-to-label attributes shape.
  * 4. Invalid or unauthorized calls fail before any UMLS request is made.
  * 5. A BFF can expand the ValueSet bound to a canonical flat claim without exposing arbitrary ValueSet URLs.
+ * 6. A BFF downloads an authenticated immutable grouped snapshot after verifying its manifest.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -13,6 +14,51 @@ import { createTerminologyServer } from '../dist/http-api.js';
 import { TerminologySourceScopes } from '../dist/veterinary-use-case-policy.js';
 import { IpsValueSets } from '../dist/ips-value-sets.js';
 import { VeterinaryTerminologyFields } from '../dist/terminology-capabilities.js';
+import { buildTerminologySnapshotDistribution } from '../dist/snapshot-distribution.js';
+
+test('serves the verified manifest and exact grouped snapshot bytes', async (t) => {
+  const snapshotDistribution = buildTerminologySnapshotDistribution({
+    sector: 'health-care', jurisdiction: 'ES', fhirVersion: 'R4', release: '2026-09',
+    generatedAt: '2026-09-28T12:00:00.000Z',
+    downloadUrl: 'https://terminology.example/v1/terminology/snapshot',
+    catalogs: [{
+      id: 'urn:org.loinc', language: 'es', meta: { versionId: '2.78' },
+      data: [{
+        type: 'terminology-system', id: 'http://loinc.org', language: 'es',
+        attributes: { '8310-5': 'Temperatura corporal' },
+        meta: {
+          source: TerminologySourceScopes.Loinc, versionId: '2.78',
+          license: 'https://loinc.org/license/', provenance: 'official-release',
+        },
+      }],
+    }],
+  });
+  const server = createTerminologyServer({
+    serviceToken: 'portal-secret', snapshotDistribution,
+    candidateService: {
+      search: async (input) => ({
+        jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: input.language },
+      }),
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  const headers = { authorization: 'Bearer portal-secret' };
+
+  const manifest = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/manifest`, { headers });
+  const snapshot = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/snapshot`, { headers });
+
+  assert.equal(manifest.status, 200);
+  assert.deepEqual(await manifest.json(), snapshotDistribution.manifest);
+  assert.equal(snapshot.status, 200);
+  assert.equal(
+    Buffer.from(await snapshot.arrayBuffer()).equals(Buffer.from(snapshotDistribution.bytes)),
+    true,
+  );
+});
 
 test('serves an authenticated JSON:API candidate response', async (t) => {
   let calls = 0;

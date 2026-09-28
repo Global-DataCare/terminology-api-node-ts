@@ -14,6 +14,7 @@ import type {
 } from './contracts.js';
 import { atcVetImmunologicalCodePrefixes } from './atcvet-species.js';
 import { terminologyCapabilities } from './terminology-capabilities.js';
+import type { TerminologySnapshotDistribution } from './snapshot-distribution.js';
 
 type CandidateServiceLike = Readonly<{
   search(input: CandidateSearchInput): Promise<TerminologyCandidateDocument>;
@@ -25,6 +26,7 @@ type ApiOptions = Readonly<{
   candidateService: CandidateServiceLike;
   serviceToken?: string;
   reviewedMappings?: ReviewedMappingStore;
+  snapshotDistribution?: TerminologySnapshotDistribution;
 }>;
 
 function authorized(request: IncomingMessage, serviceToken: string | undefined): boolean {
@@ -41,6 +43,15 @@ function send(response: ServerResponse, status: number, document: unknown): void
     'cache-control': 'no-store',
   });
   response.end(JSON.stringify(document));
+}
+
+function sendSnapshotBytes(response: ServerResponse, bytes: Uint8Array): void {
+  response.writeHead(200, {
+    'content-type': 'application/vnd.api+json',
+    'content-length': String(bytes.byteLength),
+    'cache-control': 'private, max-age=3600, immutable',
+  });
+  response.end(bytes);
 }
 
 function errorDocument(status: string, code: string, detail: string): unknown {
@@ -309,7 +320,10 @@ export function createTerminologyServer(options: ApiOptions) {
     const isValueSetOptions = request.method === 'GET' && url.pathname === '/v1/terminology/value-set-options';
     const isReviewedMatch = request.method === 'GET' && url.pathname === '/v1/terminology/reviewed-match';
     const isReview = request.method === 'POST' && url.pathname === '/v1/terminology/reviews';
-    if (!isCapabilities && !isCandidates && !isLabels && !isValueSetOptions && !isReviewedMatch && !isReview) {
+    const isManifest = request.method === 'GET' && url.pathname === '/v1/terminology/manifest';
+    const isSnapshot = request.method === 'GET' && url.pathname === '/v1/terminology/snapshot';
+    if (!isCapabilities && !isCandidates && !isLabels && !isValueSetOptions && !isReviewedMatch && !isReview
+      && !isManifest && !isSnapshot) {
       send(response, 404, errorDocument('404', 'not_found', 'Route not found'));
       return;
     }
@@ -318,6 +332,12 @@ export function createTerminologyServer(options: ApiOptions) {
       return;
     }
     try {
+      if (isManifest || isSnapshot) {
+        if (!options.snapshotDistribution) throw new Error('terminology_snapshot_distribution_unavailable');
+        if (isManifest) send(response, 200, options.snapshotDistribution.manifest);
+        else sendSnapshotBytes(response, options.snapshotDistribution.bytes);
+        return;
+      }
       if (isReviewedMatch) {
         if (!options.reviewedMappings) throw new Error('reviewed_mapping_store_unavailable');
         const input = parseReviewedQuery(url);
