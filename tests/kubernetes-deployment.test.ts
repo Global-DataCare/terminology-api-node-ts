@@ -16,6 +16,11 @@ test('declares a numeric non-root identity for the terminology container', async
   assert.match(deployment, /name:\s*terminology-reviewed-mappings/);
   assert.match(deployment, /REVIEWED_MAPPING_FILE/);
   assert.match(deployment, /SNOMED_FHIR_BASE_URL/);
+  assert.match(deployment, /TERMINOLOGY_PUBLIC_BASE_URL/);
+  assert.match(deployment, /TERMINOLOGY_SNAPSHOT_SECTOR/);
+  assert.match(deployment, /TERMINOLOGY_SNAPSHOT_JURISDICTION/);
+  assert.match(deployment, /TERMINOLOGY_SNAPSHOT_RELEASE/);
+  assert.match(deployment, /name:\s*terminology-api-snapshot-profile/);
 });
 
 test('recreates the single terminology pod because its catalog PVC is ReadWriteOnce', async () => {

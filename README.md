@@ -18,6 +18,17 @@ coding system, and `attributes` as a `code: display` map. The API response adds
 the mandatory JSON:API resource `type` and keeps language and UMLS source
 information in `meta`.
 
+For offline-first BFFs and native applications, authenticated
+`GET /v1/terminology/manifest` and `GET /v1/terminology/snapshot` expose the
+same grouped model as immutable verified bytes. One entry is one CodeSystem or
+ValueSet in one language and version. `meta.flatClaims` tells a component which
+entry applies to fields such as `Observation.category` or `Condition.code`;
+`attributes` remains only `{ "<code>": "<value>" }`. Configure the four
+`TERMINOLOGY_PUBLIC_BASE_URL`, `TERMINOLOGY_SNAPSHOT_SECTOR`,
+`TERMINOLOGY_SNAPSHOT_JURISDICTION` and `TERMINOLOGY_SNAPSHOT_RELEASE` values
+together. The API refuses to distribute entries without explicit licence
+metadata.
+
 ```json
 {
   "jsonapi": { "version": "1.1" },
