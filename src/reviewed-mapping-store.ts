@@ -28,9 +28,15 @@ function normalizeText(value: string, locale: string): string {
     .replace(/\s+/g, ' ').trim();
 }
 
+function isReusableText(value: string): boolean {
+  const text = String(value || '').trim();
+  return text.length >= 2 && text.length <= 160
+    && !/@|https?:\/\/|\b\d{7,}\b|[\r\n]/i.test(text);
+}
+
 function validateContext<T extends ReviewedMappingContext>(input: T): T {
   const text = String(input.text || '').trim();
-  if (text.length < 2 || text.length > 160 || /@|https?:\/\/|\b\d{7,}\b|[\r\n]/i.test(text)) {
+  if (!isReusableText(text)) {
     throw new TypeError('reviewed mapping text must be a de-identified short term');
   }
   if (!/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(input.language)) throw new TypeError('invalid reviewed mapping language');
@@ -118,6 +124,10 @@ export class EncryptedFileReviewedMappingStore implements ReviewedMappingStore {
   }
 
   public async findApproved(inputValue: ReviewedMappingContext): Promise<TerminologyCandidate | undefined> {
+    // Free-text clinical input may legitimately contain line breaks or other
+    // context that is unsuitable for the reusable exact-match dataset. It is
+    // still valid terminology-search input, so treat it as a cache miss.
+    if (!isReusableText(inputValue.text)) return undefined;
     const input = validateContext(inputValue);
     const normalized = normalizeText(input.text, input.language);
     const id = this.#id(orderedContext(input), normalized);

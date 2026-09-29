@@ -8,9 +8,13 @@
  * 6. A BFF downloads an authenticated immutable grouped snapshot after verifying its manifest.
  */
 import assert from 'node:assert/strict';
+import { mkdtemp } from 'node:fs/promises';
 import test from 'node:test';
 import { once } from 'node:events';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createTerminologyServer } from '../dist/http-api.js';
+import { EncryptedFileReviewedMappingStore } from '../dist/reviewed-mapping-store.js';
 import { TerminologySourceScopes } from '../dist/veterinary-use-case-policy.js';
 import { IpsValueSets } from '../dist/ips-value-sets.js';
 import { CrossSectorTerminologyFields, VeterinaryTerminologyFields } from '../dist/terminology-capabilities.js';
@@ -103,6 +107,41 @@ test('serves an authenticated JSON:API candidate response', async (t) => {
     meta: { count: 1, language: 'es-ES' },
   });
   assert.equal(calls, 1);
+});
+
+test('searches multiline clinical input when it is ineligible for reviewed exact reuse', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'reviewed-terminology-http-'));
+  const reviewedMappings = await EncryptedFileReviewedMappingStore.open({
+    file: join(directory, 'mappings.jsonl'), encryptionKey: Buffer.alloc(32, 12),
+  });
+  let searchedText = '';
+  const server = createTerminologyServer({
+    serviceToken: 'portal-secret',
+    reviewedMappings,
+    candidateService: {
+      search: async (input) => {
+        searchedText = input.text;
+        return { jsonapi: { version: '1.1' as const }, data: [], meta: { count: 0, language: input.language } };
+      },
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  const text = 'CURA DE LAS HERIDAS\nLIMPIEZA Y POMADA DE OMNIMATRIX';
+  const query = new URLSearchParams({
+    text, language: 'es', fhirVersion: 'R4', sector: 'animal-care', jurisdiction: 'CA-BC',
+    resourceType: 'Condition', field: 'Condition.code',
+  });
+
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?${query}`, {
+    headers: { authorization: 'Bearer portal-secret' },
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(searchedText, text);
 });
 
 test('searches an animal breed without exposing that demographic vocabulary to human care', async (t) => {
