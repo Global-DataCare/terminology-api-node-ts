@@ -4,6 +4,7 @@ export const TerminologySystems = Object.freeze({
   Icd10: 'http://hl7.org/fhir/sid/icd-10',
   AtcVet: 'http://www.whocc.no/atcvet',
   Atc: 'http://www.whocc.no/atc',
+  NcbiTaxonomy: 'https://www.ncbi.nlm.nih.gov/taxonomy',
 } as const);
 
 export const TerminologySourceScopes = Object.freeze({
@@ -15,6 +16,7 @@ export const TerminologySourceScopes = Object.freeze({
   Icd10: 'ICD10',
   AtcVet: 'ATCVET',
   Atc: 'ATC',
+  NcbiTaxonomy: 'NCBI_TAXONOMY',
 } as const);
 
 export type TerminologySourceScope = typeof TerminologySourceScopes[keyof typeof TerminologySourceScopes];
@@ -55,6 +57,7 @@ const SOURCE_SYSTEMS: Readonly<Record<TerminologySourceScope, string>> = Object.
   [TerminologySourceScopes.Icd10]: TerminologySystems.Icd10,
   [TerminologySourceScopes.AtcVet]: TerminologySystems.AtcVet,
   [TerminologySourceScopes.Atc]: TerminologySystems.Atc,
+  [TerminologySourceScopes.NcbiTaxonomy]: TerminologySystems.NcbiTaxonomy,
 });
 
 /**

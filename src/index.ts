@@ -7,6 +7,7 @@ import { EncryptedFileReviewedMappingStore } from './reviewed-mapping-store.js';
 import { UmlsClient } from './umls-client.js';
 import { SnomedFhirClient } from './snomed-fhir-client.js';
 import { parseSnomedEditionVersions } from './snomed-edition-config.js';
+import { NcbiTaxonomyClient } from './ncbi-taxonomy-client.js';
 import { buildTerminologySnapshotDistribution } from './snapshot-distribution.js';
 
 const apiKey = process.env.UMLS_API_KEY?.trim();
@@ -48,6 +49,15 @@ const snomedValueSets = snomedFhirBaseUrl
     })
   : undefined;
 const reviewedMappingKey = process.env.REVIEWED_MAPPING_ENCRYPTION_KEY_BASE64?.trim();
+const ncbiEmail = process.env.NCBI_EUTILS_EMAIL?.trim();
+const ncbiTaxonomy = ncbiEmail
+  ? new NcbiTaxonomyClient({
+      email: ncbiEmail,
+      tool: process.env.NCBI_EUTILS_TOOL?.trim() || 'globaldatacare-terminology',
+      ...(process.env.NCBI_EUTILS_API_KEY?.trim() ? { apiKey: process.env.NCBI_EUTILS_API_KEY.trim() } : {}),
+      ...(process.env.NCBI_EUTILS_BASE_URL?.trim() ? { baseUrl: process.env.NCBI_EUTILS_BASE_URL.trim() } : {}),
+    })
+  : undefined;
 const reviewedMappings = reviewedMappingKey
   ? await EncryptedFileReviewedMappingStore.open({
       file: process.env.REVIEWED_MAPPING_FILE?.trim() || `${catalogDirectory}/reviewed-mappings.jsonl`,
@@ -55,7 +65,7 @@ const reviewedMappings = reviewedMappingKey
     })
   : undefined;
 const server = createTerminologyServer({
-  candidateService: new CandidateService(candidateSource, catalogs, snomedValueSets),
+  candidateService: new CandidateService(candidateSource, catalogs, snomedValueSets, ncbiTaxonomy),
   ...(snapshotDistribution ? { snapshotDistribution } : {}),
   ...(reviewedMappings ? { reviewedMappings } : {}),
   ...(process.env.TERMINOLOGY_SERVICE_TOKEN

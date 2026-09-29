@@ -133,6 +133,15 @@ neither label exists. It never invokes fuzzy candidate search, translates a
 label, or invents a code. This is the read-side endpoint used after SHC proof
 verification; enrichment must not alter the signed FHIR Bundle.
 
+Animal-card species uses the cross-sector claim
+`org.schema.Organization.member.additionalType` and system
+`https://www.ncbi.nlm.nih.gov/taxonomy`. Reviewed local snapshot entries are
+consulted first. On a miss, an explicitly configured NCBI ESummary adapter
+returns the current scientific name and, for an English request, the NCBI
+common name when present. NCBI is not treated as a multilingual translation
+service: non-English text must come from a reviewed local catalog with source
+provenance, otherwise only the scientific/English display is returned.
+
 For a ValueSet-bound field this route first validates membership. An incoming
 out-of-set code may still be rendered with the `Coding.display` supplied by the
 source resource, but this service returns no generated label and the code is

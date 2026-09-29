@@ -116,7 +116,7 @@ paths:
   /v1/terminology/labels:
     get:
       operationId: getExactTerminologyLabels
-      description: Resolves reviewed local and English labels for an exact coding; ValueSet-bound fields validate membership before enrichment and never guess a code.
+      description: Resolves reviewed local and English labels for an exact coding. ValueSet-bound fields validate membership before enrichment. The Schema.org animal-species claim may fall back to exact NCBI Taxonomy lookup, which supplies no invented translation.
       security:
         - serviceBearer: []
       parameters:
@@ -139,8 +139,9 @@ paths:
         - $ref: '#/components/parameters/FhirVersion'
         - $ref: '#/components/parameters/Sector'
         - $ref: '#/components/parameters/Jurisdiction'
-        - $ref: '#/components/parameters/ResourceType'
-        - $ref: '#/components/parameters/Field'
+        - $ref: '#/components/parameters/ResourceTypeOptional'
+        - $ref: '#/components/parameters/FieldOptional'
+        - $ref: '#/components/parameters/ClaimOptional'
       responses:
         '200':
           description: Exact reviewed labels, or null data when none are available.
@@ -149,7 +150,7 @@ paths:
               schema: { $ref: '#/components/schemas/ExactLabelDocument' }
         '400': { description: Invalid or unauthorized coding context }
         '401': { description: Missing or invalid service bearer token }
-        '502': { description: UMLS upstream failure }
+        '502': { description: Configured terminology upstream failure }
   /v1/terminology/value-set-options:
     get:
       operationId: expandValueSetForClaim
@@ -268,7 +269,7 @@ components:
       name: claim
       in: query
       required: false
-      description: Canonical resource-qualified FHIR SearchParameter flat claim. New clients use this selector; legacy clients may temporarily send resourceType plus field instead.
+      description: Canonical FHIR or governed Schema.org flat claim. New clients use this selector; legacy FHIR clients may temporarily send resourceType plus field instead.
       schema: { type: string }
   securitySchemes:
     serviceBearer:
@@ -362,7 +363,7 @@ components:
         approvalEvidence: { type: string, description: Required for approved professional reviews; stored only as a keyed digest }
     SupportedResourceType:
       type: string
-      enum: [Condition, Procedure, DiagnosticReport, Observation, AllergyIntolerance, Immunization, MedicationStatement]
+      enum: [Patient, Organization, Condition, Procedure, DiagnosticReport, Observation, AllergyIntolerance, Immunization, MedicationStatement]
     CapabilityDocument:
       type: object
       required: [jsonapi, data, meta]

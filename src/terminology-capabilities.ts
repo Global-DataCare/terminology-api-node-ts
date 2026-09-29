@@ -28,6 +28,11 @@ export const VeterinaryTerminologyFields = Object.freeze({
   MedicationStatementCode: 'MedicationStatement.code',
 } as const);
 
+/** Cross-sector non-FHIR fields whose codes are displayed through terminology. */
+export const CrossSectorTerminologyFields = Object.freeze({
+  AnimalSpecies: 'org.schema.Organization.member.additionalType',
+} as const);
+
 type FlatClaimProjection = Readonly<{ code: string; text?: string; display?: string }>;
 
 type FieldProfile = Readonly<{
@@ -98,6 +103,7 @@ const SOURCE_SYSTEM: Readonly<Record<TerminologySourceScope, string>> = Object.f
   [TerminologySourceScopes.Icd10]: TerminologySystems.Icd10,
   [TerminologySourceScopes.AtcVet]: TerminologySystems.AtcVet,
   [TerminologySourceScopes.Atc]: TerminologySystems.Atc,
+  [TerminologySourceScopes.NcbiTaxonomy]: TerminologySystems.NcbiTaxonomy,
 });
 
 export type TerminologyCapabilityResource = Readonly<{
@@ -107,7 +113,7 @@ export type TerminologyCapabilityResource = Readonly<{
     sector: string;
     jurisdiction: string;
     fhirVersion: 'R4';
-    resourceType: VeterinaryTerminologyUseCase;
+    resourceType: VeterinaryTerminologyUseCase | 'Organization';
     elementPath: string;
     flatClaims?: FlatClaimProjection;
     defaultSource: TerminologySourceScope;
@@ -144,7 +150,7 @@ export function terminologyCapabilities(input: Readonly<{
   const country = jurisdiction.split('-')[0] ?? '';
   if (country && !/^[A-Z]{2}$/.test(country)) throw new Error('invalid_terminology_jurisdiction');
 
-  return FIELD_PROFILES
+  const clinicalCapabilities = FIELD_PROFILES
     .filter((profile) => animalSector || !profile.animalOnly)
     .filter((profile) => !input.resourceType || profile.resourceType === input.resourceType)
     .filter((profile) => !input.field || profile.field === input.field)
@@ -169,7 +175,7 @@ export function terminologyCapabilities(input: Readonly<{
         attributes: {
           sector,
           jurisdiction,
-          fhirVersion,
+          fhirVersion: 'R4' as const,
           resourceType: profile.resourceType,
           elementPath: profile.field,
           ...(profile.flatClaims ? { flatClaims: profile.flatClaims } : {}),
@@ -183,6 +189,31 @@ export function terminologyCapabilities(input: Readonly<{
         },
       };
     });
+  const animalSpeciesCapability = animalSector
+    && (!input.resourceType || input.resourceType === 'Organization')
+    && (!input.field || input.field === CrossSectorTerminologyFields.AnimalSpecies)
+    && (!input.claim || input.claim === CrossSectorTerminologyFields.AnimalSpecies)
+    ? [{
+        type: 'terminology-capability' as const,
+        id: CrossSectorTerminologyFields.AnimalSpecies,
+        attributes: {
+          sector,
+          jurisdiction,
+          fhirVersion: 'R4' as const,
+          resourceType: 'Organization' as const,
+          elementPath: CrossSectorTerminologyFields.AnimalSpecies,
+          flatClaims: { code: CrossSectorTerminologyFields.AnimalSpecies },
+          defaultSource: TerminologySourceScopes.NcbiTaxonomy,
+          sources: [{
+            id: TerminologySourceScopes.NcbiTaxonomy,
+            system: TerminologySystems.NcbiTaxonomy,
+            availability: 'hosted' as const,
+            globallyUsable: true,
+          }],
+        },
+      }]
+    : [];
+  return Object.freeze([...clinicalCapabilities, ...animalSpeciesCapability]);
 }
 
 function primary(

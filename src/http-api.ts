@@ -121,6 +121,9 @@ function parseLookupInput(url: URL): ExactCodeLookupInput {
     .filter((source) => source.system === system)
     .map((source) => source.id);
   if (!sources.length) throw new Error('system is not available for this sector and jurisdiction');
+  if (system === 'https://www.ncbi.nlm.nih.gov/taxonomy' && !/^[1-9]\d{0,9}$/.test(code)) {
+    throw new Error('code must be an NCBI TaxId');
+  }
   return {
     system, code, language, sources,
     ...(version ? { version } : {}),
@@ -134,10 +137,15 @@ function parseCapabilityInput(url: URL, requireField: boolean) {
   const jurisdiction = (url.searchParams.get('jurisdiction') ?? '').trim();
   const claim = (url.searchParams.get('claim') ?? '').trim();
   const claimSeparator = claim.indexOf('.');
-  if (claim && (claimSeparator < 1 || !/^[A-Z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9.-]*$/.test(claim))) {
+  const schemaOrgClaim = claim.startsWith('org.schema.Organization.');
+  if (claim && (claimSeparator < 1 || !(
+    /^[A-Z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9.:-]*$/.test(claim)
+    || /^org\.schema\.[A-Z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9-]*)+$/.test(claim)
+  ))) {
     throw new Error('claim must be a canonical resource-qualified flat claim');
   }
-  const resourceType = (url.searchParams.get('resourceType') ?? (claim ? claim.slice(0, claimSeparator) : '')).trim();
+  const resourceType = (url.searchParams.get('resourceType')
+    ?? (schemaOrgClaim ? 'Organization' : claim ? claim.slice(0, claimSeparator) : '')).trim();
   const field = (url.searchParams.get('field') ?? '').trim();
   if (!sector) throw new Error('sector is required');
   if (requireField && !resourceType) throw new Error('resourceType is required');
@@ -411,7 +419,9 @@ export function createTerminologyServer(options: ApiOptions) {
         return;
       }
       const status = error instanceof Error
-        && (error.name === 'UmlsUpstreamError' || error.name === 'SnomedFhirUpstreamError') ? 502 : 500;
+        && (error.name === 'UmlsUpstreamError'
+          || error.name === 'SnomedFhirUpstreamError'
+          || error.name === 'NcbiTaxonomyUpstreamError') ? 502 : 500;
       send(response, status, errorDocument(String(status), status === 502 ? 'terminology_upstream_failed' : 'internal_error', 'Terminology candidates are temporarily unavailable'));
     }
   });

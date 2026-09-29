@@ -13,14 +13,14 @@ import { once } from 'node:events';
 import { createTerminologyServer } from '../dist/http-api.js';
 import { TerminologySourceScopes } from '../dist/veterinary-use-case-policy.js';
 import { IpsValueSets } from '../dist/ips-value-sets.js';
-import { VeterinaryTerminologyFields } from '../dist/terminology-capabilities.js';
+import { CrossSectorTerminologyFields, VeterinaryTerminologyFields } from '../dist/terminology-capabilities.js';
 import { buildTerminologySnapshotDistribution } from '../dist/snapshot-distribution.js';
 
 test('serves the verified manifest and exact grouped snapshot bytes', async (t) => {
   const snapshotDistribution = buildTerminologySnapshotDistribution({
     sector: 'health-care', jurisdiction: 'ES', fhirVersion: 'R4', release: '2026-09',
     generatedAt: '2026-09-28T12:00:00.000Z',
-    downloadUrl: 'https://terminology.example/v1/terminology/snapshot',
+    downloadUrl: 'https://example.invalid/v1/terminology/snapshot',
     catalogs: [{
       id: 'urn:org.loinc', language: 'es', meta: { versionId: '2.78' },
       data: [{
@@ -170,6 +170,40 @@ test('serves exact local and English labels through the governed code lookup rou
   const body = await response.json() as { data: { attributes: Record<string, unknown> } };
   assert.equal(body.data.attributes.text, 'Vacuna antirrabica');
   assert.equal(body.data.attributes.display, 'Rabies vaccine');
+});
+
+test('governs exact NCBI species labels through the Schema.org animal-card claim', async (t) => {
+  let lookupInput: Record<string, unknown> | undefined;
+  const server = createTerminologyServer({
+    serviceToken: 'portal-secret',
+    candidateService: {
+      search: async () => ({ jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: 'en' } }),
+      lookup: (input) => {
+        lookupInput = input as Record<string, unknown>;
+        return { system: input.system, code: input.code, display: 'Canis lupus familiaris', displayLanguage: 'en' };
+      },
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  const query = new URLSearchParams({
+    system: 'https://www.ncbi.nlm.nih.gov/taxonomy', code: '9615', language: 'es',
+    fhirVersion: 'R4', sector: 'animal-care', jurisdiction: 'CA-BC',
+    claim: CrossSectorTerminologyFields.AnimalSpecies,
+  });
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/labels?${query}`, {
+    headers: { authorization: 'Bearer portal-secret' },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(lookupInput, {
+    system: 'https://www.ncbi.nlm.nih.gov/taxonomy', code: '9615', language: 'es', sources: ['NCBI_TAXONOMY'],
+  });
+  const body = await response.json() as { data: { attributes: Record<string, unknown> } };
+  assert.equal(body.data.attributes.display, 'Canis lupus familiaris');
+  assert.equal(body.data.attributes.text, undefined);
 });
 
 test('publishes field capabilities and rejects a source outside the jurisdiction policy', async (t) => {
