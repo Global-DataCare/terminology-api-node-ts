@@ -5,6 +5,7 @@
  * 2. The store proves the chosen code came from that set and encrypts the term at rest.
  * 3. Controller/member feedback remains pending; only professional approval becomes a shared exact match.
  * 4. Reloading the append-only dataset preserves the approved result without retaining reviewer identity.
+ * 5. A legitimate multiline clinical input bypasses exact reuse without blocking ordinary candidate search.
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile } from 'node:fs/promises';
@@ -67,4 +68,16 @@ test('keeps controller feedback pending and rejects invented selections or ident
     reviewerKind: 'professional', reviewState: 'approved', terminologyVersion: '2026-09',
     approvalEvidence: 'audit-event:01HZZZZZZZZZZZZZ',
   }), /de-identified short term/);
+});
+
+test('treats a non-reusable multiline clinical input as an exact-match cache miss', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'reviewed-terminology-'));
+  const store = await EncryptedFileReviewedMappingStore.open({
+    file: join(directory, 'mappings.jsonl'), encryptionKey: Buffer.alloc(32, 11),
+  });
+
+  assert.equal(await store.findApproved({
+    ...context,
+    text: 'CURA DE LAS HERIDAS\nLIMPIEZA Y POMADA DE OMNIMATRIX',
+  }), undefined);
 });

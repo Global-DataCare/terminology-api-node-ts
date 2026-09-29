@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Release `0.2.18` so multiline or otherwise non-reusable clinical source text
+  bypasses the encrypted professional exact-match cache without blocking the
+  governed candidate search. Recording such text as a shared reviewed mapping
+  remains rejected.
+
 - Add cross-sector NCBI Taxonomy capability for the canonical Schema.org animal
   species claim. Exact label lookup now uses reviewed local catalogs first and
   may fall back to official NCBI ESummary for scientific and English common
