@@ -1,6 +1,7 @@
 import type {
   CandidateSearchInput,
   CandidateSource,
+  ExactCodeLabelSource,
   ExactCodeLabels,
   ExactCodeLookupInput,
   TerminologyCandidateDocument,
@@ -27,14 +28,17 @@ export class CandidateService {
   readonly #source: CandidateSource;
   readonly #labels = new Map<string, LocalLabel[]>();
   readonly #valueSetSource: ValueSetCandidateSource | undefined;
+  readonly #exactLabelSource: ExactCodeLabelSource | undefined;
 
   public constructor(
     source: CandidateSource,
     catalogs: readonly TerminologyCatalogDocument[] = [],
     valueSetSource?: ValueSetCandidateSource,
+    exactLabelSource?: ExactCodeLabelSource,
   ) {
     this.#source = source;
     this.#valueSetSource = valueSetSource;
+    this.#exactLabelSource = exactLabelSource;
     for (const catalog of catalogs) {
       const documentLanguage = normalizedLanguage(catalog.language);
       for (const resource of catalog.data) {
@@ -135,7 +139,7 @@ export class CandidateService {
     }
     const text = this.#lookup(input.language, input.system, input.code, input.sources);
     const display = this.#lookup('en', input.system, input.code, input.sources);
-    if (!text && !display) return undefined;
+    if (!text && !display) return await this.#exactLabelSource?.lookup(input);
     return {
       system: input.system,
       code: input.code,

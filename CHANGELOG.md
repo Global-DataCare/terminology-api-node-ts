@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add cross-sector NCBI Taxonomy capability for the canonical Schema.org animal
+  species claim. Exact label lookup now uses reviewed local catalogs first and
+  may fall back to official NCBI ESummary for scientific and English common
+  names, while never inventing non-English translations.
+
 - Release `0.2.17` with authenticated immutable manifest and snapshot routes
   for BFF and native-app offline caches. Each `data[]` entry remains one
   CodeSystem or ValueSet in one language; `attributes` remains a plain

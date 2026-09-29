@@ -116,6 +116,32 @@ test('resolves an exact code to local text and international English display wit
   }), undefined);
 });
 
+test('uses an exact upstream only after the reviewed local catalog misses', async () => {
+  let upstreamCalls = 0;
+  const service = new CandidateService({ search: async () => [] }, [{
+    language: 'en',
+    data: [{
+      id: 'https://www.ncbi.nlm.nih.gov/taxonomy',
+      attributes: { 9615: 'Canis lupus familiaris' },
+      meta: { source: 'NCBI_TAXONOMY', license: 'configured-source' },
+    }],
+  }], undefined, {
+    lookup: async (input) => {
+      upstreamCalls += 1;
+      return { system: input.system, code: input.code, display: 'Felis catus', displayLanguage: 'en' };
+    },
+  });
+
+  assert.equal((await service.lookup({
+    system: 'https://www.ncbi.nlm.nih.gov/taxonomy', code: '9615', language: 'en',
+  }))?.display, 'Canis lupus familiaris');
+  assert.equal(upstreamCalls, 0);
+  assert.equal((await service.lookup({
+    system: 'https://www.ncbi.nlm.nih.gov/taxonomy', code: '9685', language: 'es',
+  }))?.display, 'Felis catus');
+  assert.equal(upstreamCalls, 1);
+});
+
 test('routes a bound IPS field only to its ValueSet source and never falls back to unconstrained UMLS', async () => {
   let unconstrainedCalls = 0;
   let boundSearchCalls = 0;

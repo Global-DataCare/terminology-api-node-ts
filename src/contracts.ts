@@ -100,6 +100,11 @@ export interface ValueSetCandidateSource extends CandidateSource {
   expandValueSet(input: ValueSetExpansionInput): Promise<ValueSetExpansionPage>;
 }
 
+/** Exact-code fallback used only after reviewed local catalog labels miss. */
+export interface ExactCodeLabelSource {
+  lookup(input: ExactCodeLookupInput): Promise<ExactCodeLabels | undefined>;
+}
+
 export type ReviewedMappingContext = Readonly<{
   text: string;
   language: string;
