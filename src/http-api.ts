@@ -215,13 +215,13 @@ function parseValueSetExpansionInput(url: URL): ValueSetExpansionInput {
 
 function reviewedContext(value: Record<string, unknown>): ReviewedMappingContext {
   const sector = String(value.sector ?? '').trim();
-  const fhirVersion = String(value.fhirVersion ?? '').trim();
+  const fhirVersion = String(value.fhirVersion ?? '').trim() || 'R4';
   const jurisdiction = String(value.jurisdiction ?? '').trim();
   const claim = String(value.claim ?? '').trim();
   const [claimCapability] = claim ? terminologyCapabilities({ sector, fhirVersion, jurisdiction, claim }) : [];
   if (claim && !claimCapability) throw new Error('claim is not supported for the resource type');
   const context = {
-    text: String(value.text ?? '').trim(), language: String(value.language ?? '').trim(),
+    text: String(value.text ?? '').trim(), language: String(value.language ?? '').trim() || 'en',
     fhirVersion, sector, jurisdiction,
     resourceType: claimCapability?.attributes.resourceType ?? String(value.resourceType ?? '').trim(),
     field: claimCapability?.attributes.elementPath ?? String(value.field ?? '').trim(),
