@@ -397,7 +397,7 @@ export function createTerminologyServer(options: ApiOptions) {
         return;
       }
       const input = parseInput(url);
-      if (options.reviewedMappings) {
+      if (options.reviewedMappings && url.searchParams.get('jurisdiction')?.trim()) {
         const match = await options.reviewedMappings.findApproved(parseReviewedQuery(url));
         if (match) {
           send(response, 200, {
