@@ -36,6 +36,17 @@ under shared contracts without importing a product package.
   trade name or treat an ATCvet class as a product identifier.
 - Return international code, canonical English `display` and requested-language
   `text` separately. Never invent a translation.
+- Use WHO ICD-10 for international diagnoses and WHO ICHI for international
+  interventions. Keep ICD-10-CM, ICD-10-PCS and CIE-10-ES under distinct
+  jurisdictional identities; never alias them to ICD-10 or ICHI.
+- Import LOINC translations only from the linguistic variants shipped with the
+  same pinned official release. Preserve exact BCP 47 variants, partial
+  coverage, lifecycle state, licence and source-file provenance.
+- Treat the WHO ICHI maintenance browser as work in progress. Search only a
+  pinned, provenance-labelled local artifact; never promote `current` as a
+  reproducible release.
+- Keep machine-generated translations in a separate future source scope with
+  explicit provenance. Never write them into official terminology catalogs.
 - Treat the administered commercial product as free text in the MVP. Future
   barcode/regional product lookup is a separate adapter and endpoint family.
 

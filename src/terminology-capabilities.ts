@@ -57,7 +57,7 @@ const FIELD_PROFILES: readonly FieldProfile[] = Object.freeze([
     code: 'Condition.code', text: 'Condition.code-text', display: 'Condition.code-display',
   }),
   field('Condition', VeterinaryTerminologyFields.ConditionSeverity, TerminologySourceScopes.SnomedGps, snomedOnly),
-  primary('Procedure', VeterinaryTerminologyFields.ProcedureCode, TerminologySourceScopes.SnomedGps, {
+  primary('Procedure', VeterinaryTerminologyFields.ProcedureCode, TerminologySourceScopes.Ichi, {
     code: 'Procedure.code', text: 'Procedure.code-text', display: 'Procedure.code-display',
   }),
   field('Procedure', VeterinaryTerminologyFields.ProcedureReasonCode, TerminologySourceScopes.SnomedGps, snomedOnly),
@@ -101,6 +101,7 @@ const SOURCE_SYSTEM: Readonly<Record<TerminologySourceScope, string>> = Object.f
   [TerminologySourceScopes.SnomedCt]: TerminologySystems.SnomedCt,
   [TerminologySourceScopes.SnomedVeterinary]: TerminologySystems.SnomedCt,
   [TerminologySourceScopes.Icd10]: TerminologySystems.Icd10,
+  [TerminologySourceScopes.Ichi]: TerminologySystems.Ichi,
   [TerminologySourceScopes.AtcVet]: TerminologySystems.AtcVet,
   [TerminologySourceScopes.Atc]: TerminologySystems.Atc,
   [TerminologySourceScopes.NcbiTaxonomy]: TerminologySystems.NcbiTaxonomy,

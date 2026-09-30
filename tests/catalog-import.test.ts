@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { importCatalogFile, loadCatalogDirectory } from '../src/catalog-store.ts';
+import { TerminologySourceScopes, TerminologySystems } from '../src/veterinary-use-case-policy.ts';
 
 test('imports the historic primary document into the persistent catalog directory', async () => {
   const root = await mkdtemp(join(tmpdir(), 'terminology-catalog-'));
@@ -61,5 +62,28 @@ test('requires explicit license provenance for GPS, veterinary SNOMED and ATCvet
   }));
 
   await assert.rejects(importCatalogFile(source, catalogDirectory), /license provenance/);
+  assert.deepEqual(await loadCatalogDirectory(catalogDirectory), []);
+});
+
+test('rejects a moving ICHI current catalog instead of presenting it as a reproducible release', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'terminology-catalog-'));
+  const source = join(root, 'input.json');
+  const catalogDirectory = join(root, 'catalogs');
+  await writeFile(source, JSON.stringify({
+    language: 'en',
+    meta: { versionId: 'current' },
+    data: [{
+      id: TerminologySystems.Ichi,
+      attributes: { 'example-code': 'Example intervention' },
+      meta: {
+        source: TerminologySourceScopes.Ichi,
+        versionId: 'current',
+        license: 'https://creativecommons.org/licenses/by-nd/3.0/igo/',
+        provenance: 'https://icd.who.int/dev11/l-ichi/en',
+      },
+    }],
+  }));
+
+  await assert.rejects(importCatalogFile(source, catalogDirectory), /pinned release/);
   assert.deepEqual(await loadCatalogDirectory(catalogDirectory), []);
 });

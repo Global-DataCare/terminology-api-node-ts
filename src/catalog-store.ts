@@ -3,7 +3,8 @@ import { basename, join } from 'node:path';
 import type { TerminologyCatalogDocument } from './contracts.js';
 
 const FORBIDDEN_ATTRIBUTE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const PROVENANCE_REQUIRED_SOURCES = new Set(['SNOMED_GPS', 'SNOMED_CT', 'SNOMEDCT_VET', 'ATCVET', 'ATC']);
+const PROVENANCE_REQUIRED_SOURCES = new Set(['SNOMED_GPS', 'SNOMED_CT', 'SNOMEDCT_VET', 'ATCVET', 'ATC', 'LNC', 'ICHI']);
+const SOURCE_FILE_PROVENANCE_REQUIRED_SOURCES = new Set(['LNC', 'ICHI']);
 
 function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -12,6 +13,9 @@ function nonEmptyString(value: unknown): value is string {
 function validateCatalog(value: unknown): TerminologyCatalogDocument {
   if (!value || typeof value !== 'object') throw new Error('Catalog must be an object');
   const document = value as Record<string, unknown>;
+  const documentMetadata = document.meta && typeof document.meta === 'object'
+    ? document.meta as Record<string, unknown>
+    : undefined;
   if (!nonEmptyString(document.language) || !Array.isArray(document.data)) {
     throw new Error('Catalog language and data are required');
   }
@@ -32,6 +36,16 @@ function validateCatalog(value: unknown): TerminologyCatalogDocument {
     if (typeof metadata?.source === 'string' && PROVENANCE_REQUIRED_SOURCES.has(metadata.source)
       && !nonEmptyString(metadata.license)) {
       throw new Error(`Catalog source ${metadata.source} requires license provenance`);
+    }
+    if (typeof metadata?.source === 'string' && SOURCE_FILE_PROVENANCE_REQUIRED_SOURCES.has(metadata.source)
+      && !nonEmptyString(metadata.provenance)) {
+      throw new Error(`Catalog source ${metadata.source} requires source-file provenance`);
+    }
+    if (metadata?.source === 'ICHI') {
+      const version = metadata.versionId ?? documentMetadata?.versionId ?? document.version;
+      if (!nonEmptyString(version) || /^(?:current|latest)$/i.test(version.trim())) {
+        throw new Error('Catalog source ICHI requires a pinned release; current/latest is forbidden');
+      }
     }
   }
   return value as TerminologyCatalogDocument;

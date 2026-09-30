@@ -2,6 +2,7 @@ export const TerminologySystems = Object.freeze({
   Loinc: 'http://loinc.org',
   SnomedCt: 'http://snomed.info/sct',
   Icd10: 'http://hl7.org/fhir/sid/icd-10',
+  Ichi: 'http://id.who.int/ichi',
   AtcVet: 'http://www.whocc.no/atcvet',
   Atc: 'http://www.whocc.no/atc',
   NcbiTaxonomy: 'https://www.ncbi.nlm.nih.gov/taxonomy',
@@ -14,6 +15,7 @@ export const TerminologySourceScopes = Object.freeze({
   SnomedCt: 'SNOMED_CT',
   SnomedVeterinary: 'SNOMEDCT_VET',
   Icd10: 'ICD10',
+  Ichi: 'ICHI',
   AtcVet: 'ATCVET',
   Atc: 'ATC',
   NcbiTaxonomy: 'NCBI_TAXONOMY',
@@ -55,6 +57,7 @@ const SOURCE_SYSTEMS: Readonly<Record<TerminologySourceScope, string>> = Object.
   [TerminologySourceScopes.SnomedCt]: TerminologySystems.SnomedCt,
   [TerminologySourceScopes.SnomedVeterinary]: TerminologySystems.SnomedCt,
   [TerminologySourceScopes.Icd10]: TerminologySystems.Icd10,
+  [TerminologySourceScopes.Ichi]: TerminologySystems.Ichi,
   [TerminologySourceScopes.AtcVet]: TerminologySystems.AtcVet,
   [TerminologySourceScopes.Atc]: TerminologySystems.Atc,
   [TerminologySourceScopes.NcbiTaxonomy]: TerminologySystems.NcbiTaxonomy,
@@ -83,7 +86,7 @@ export function veterinaryCandidatePolicy(
       sources = [...snomed, TerminologySourceScopes.Icd10];
       break;
     case 'Procedure':
-      sources = snomed;
+      sources = [TerminologySourceScopes.Ichi, ...snomed];
       break;
     case 'DiagnosticReport':
     case 'Observation':
@@ -126,7 +129,7 @@ export function humanCandidatePolicy(
       sources = [...snomed, TerminologySourceScopes.Icd10];
       break;
     case 'Procedure':
-      sources = snomed;
+      sources = [TerminologySourceScopes.Ichi, ...snomed];
       break;
     case 'DiagnosticReport':
     case 'Observation':

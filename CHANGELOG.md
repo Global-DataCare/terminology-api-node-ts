@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Release `0.2.24` with streaming imports for the official source-language
+  LOINC CSV and its official BCP 47 linguistic variants. Active and inactive
+  labels remain separate, regional variants cannot leak into one another, and
+  every artifact records the pinned release, licence and source files.
+- Add WHO ICHI as the international `Procedure.code` candidate classification
+  while retaining governed SNOMED sources as complementary terminology. ICHI
+  remains catalog-only and requires a pinned official artifact; the changing
+  WHO maintenance-browser `current` view is never treated as a release.
+- Document that WHO ICD-10, ICHI, ICD-10-CM, ICD-10-PCS and CIE-10-ES are
+  distinct classifications and keep machine translation disabled rather than
+  presenting generated text as an official designation.
+
 - Release `0.2.23` with a 1 GiB runtime limit and a startup probe so the full
   GPS active/inactive catalogs can be indexed without GKE OOM kills or
   premature liveness restarts.
