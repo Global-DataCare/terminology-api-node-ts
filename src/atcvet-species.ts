@@ -1,16 +1,21 @@
+/** Closed official-species context supported by WHO ATCvet QI branches. */
+export const AtcVetImmunologicalSpecies = Object.freeze([
+  { ncbiTaxonomyId: '9031', branch: 'QI01A', scientificName: 'Gallus gallus', commonName: 'chicken' },
+  { ncbiTaxonomyId: '9103', branch: 'QI01C', scientificName: 'Meleagris gallopavo', commonName: 'turkey' },
+  { ncbiTaxonomyId: '9913', branch: 'QI02A', scientificName: 'Bos taurus', commonName: 'cattle' },
+  { ncbiTaxonomyId: '9925', branch: 'QI03A', scientificName: 'Capra hircus', commonName: 'goat' },
+  { ncbiTaxonomyId: '9940', branch: 'QI04A', scientificName: 'Ovis aries', commonName: 'sheep' },
+  { ncbiTaxonomyId: '9796', branch: 'QI05A', scientificName: 'Equus caballus', commonName: 'horse' },
+  { ncbiTaxonomyId: '9685', branch: 'QI06A', scientificName: 'Felis catus', commonName: 'cat' },
+  { ncbiTaxonomyId: '9615', branch: 'QI07A', scientificName: 'Canis lupus familiaris', commonName: 'dog' },
+  { ncbiTaxonomyId: '9986', branch: 'QI08A', scientificName: 'Oryctolagus cuniculus', commonName: 'rabbit' },
+  { ncbiTaxonomyId: '9823', branch: 'QI09A', scientificName: 'Sus scrofa domesticus', commonName: 'pig' },
+] as const)
+
 /** Exact NCBI Taxonomy identifiers mapped to their ATCvet QI species branch. */
-const AtcVetImmunologicalBranchByNcbiTaxonomyId: Readonly<Record<string, string>> = Object.freeze({
-  '9031': 'QI01A', // chicken / domestic fowl
-  '9103': 'QI01C', // turkey
-  '9913': 'QI02A', // cattle
-  '9925': 'QI03A', // goat
-  '9940': 'QI04A', // sheep
-  '9796': 'QI05A', // horse
-  '9685': 'QI06A', // cat
-  '9615': 'QI07A', // dog
-  '9986': 'QI08A', // rabbit
-  '9823': 'QI09A', // pig
-})
+const AtcVetImmunologicalBranchByNcbiTaxonomyId: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(AtcVetImmunologicalSpecies.map((species) => [species.ncbiTaxonomyId, species.branch])),
+)
 
 /**
  * Returns the WHO ATCvet QI branch for one exact animal species.

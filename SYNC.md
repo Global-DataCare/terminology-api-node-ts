@@ -41,6 +41,15 @@ language `text` separate. `Immunization.vaccine-code` and
 `Immunization.target-disease` are distinct canonical flat claims backed by FHIR
 search contracts.
 
+Source species labels are candidate input, not exact taxonomy. DataConv first
+searches the sheet's BCP 47 language and then English, shortening a failed
+query from the complete normalized value to a minimum three-character prefix.
+The service returns only the closed ATCvet-supported NCBI candidate set. A
+model ranks ambiguous candidates using the row context; without a model, only
+one unique candidate found with at least four characters may scope the ATCvet
+lookup. A three-character-only, ambiguous or unsupported result stays
+unresolved for review and never becomes a TaxId by substring inference.
+
 The administered product is free text in the MVP. EMA UPD, USDA CVB, CFIA CCVB
 and barcode lookup are deferred regional product adapters. They cannot replace
 ATCvet classification or target-disease coding.

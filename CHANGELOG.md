@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Release `0.2.27` with a closed NCBI Taxonomy candidate source for the ten
+  exact animal species that select WHO ATCvet QI branches. It supports bounded
+  scientific/common-name prefix retrieval for DataConv or model ranking while
+  keeping candidate retrieval separate from confirmation.
+
 - Release `0.2.26` preferring each official translated LOINC `SHORTNAME` for
   user-facing candidates, with linguistic display, long common name and formal
   name as ordered fallbacks. Exclude Alpha `ConsumerName` from clinical flows.
