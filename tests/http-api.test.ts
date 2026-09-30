@@ -498,6 +498,38 @@ test('defaults omitted language, FHIR version and jurisdiction to English R4 int
   });
 });
 
+test('applies the same query defaults before checking the reviewed mapping cache', async (t) => {
+  let reviewedInput: Record<string, unknown> | undefined;
+  const server = createTerminologyServer({
+    reviewedMappings: {
+      findApproved: async (input) => {
+        reviewedInput = input as unknown as Record<string, unknown>;
+        return undefined;
+      },
+      record: async () => { throw new Error('must not record'); },
+    },
+    candidateService: {
+      search: async (input) => ({ jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: input.language } }),
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+
+  const query = new URLSearchParams({
+    text: 'otitis externa', sector: 'animal-care', claim: 'Condition.code',
+  });
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?${query}`);
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(reviewedInput, {
+    text: 'otitis externa', language: 'en', fhirVersion: 'R4', sector: 'animal-care',
+    jurisdiction: '', resourceType: 'Condition', field: 'Condition.code',
+  });
+});
+
 test('derives resource type from the canonical claim and rejects a conflicting legacy value', async (t) => {
   const server = createTerminologyServer({
     candidateService: {

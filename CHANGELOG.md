@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Release `0.2.20` so candidate searches apply the documented English and R4
+  defaults before consulting the encrypted reviewed-mapping cache.
+
 - Release `0.2.18` so multiline or otherwise non-reusable clinical source text
   bypasses the encrypted professional exact-match cache without blocking the
   governed candidate search. Recording such text as a shared reviewed mapping
