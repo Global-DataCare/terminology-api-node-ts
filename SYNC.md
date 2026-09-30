@@ -30,13 +30,6 @@ ICD-10-CM, ICD-10-PCS and CIE-10-ES are jurisdictional classifications and
 must keep distinct identities when added later. They are not international
 fallbacks and must never be stored under WHO ICD-10 or ICHI identifiers.
 
-LOINC language content comes only from the linguistic-variant files shipped in
-the same pinned official release as `Loinc.csv`. Each BCP 47 locale is a
-separate catalog entry, incomplete official coverage stays incomplete, and
-`active`/`inactive` artifacts are separate. Candidate creation reads active
-content only; exact historical translation may consult inactive content. No
-machine translation is currently part of this pipeline.
-
 ICHI is catalog-only until a pinned WHO artifact has been normalized and
 mounted. The changing WHO maintenance-browser `current` view is not a release
 identifier and cannot be promoted to staging as reproducible terminology.

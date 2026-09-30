@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Release `0.2.25` with a one-command importer for a complete official LOINC
+  distribution. It reads `Loinc.csv` once, follows the release's linguistic
+  variant registry and imports every listed BCP 47 locale.
+- Support official variants such as `es-ES`, Chinese and Italian that publish
+  translated primary parts rather than long/common names by assembling the
+  standard colon-delimited LOINC formal name without generated translation.
+
 - Release `0.2.24` with streaming imports for the official source-language
   LOINC CSV and its official BCP 47 linguistic variants. Active and inactive
   labels remain separate, regional variants cannot leak into one another, and
