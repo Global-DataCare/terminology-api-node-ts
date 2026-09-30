@@ -16,7 +16,7 @@ import { TerminologySourceScopes } from '../dist/veterinary-use-case-policy.js';
 test('returns field-level capabilities for all veterinary creation use cases', () => {
   const cases = [
     ['Condition', VeterinaryTerminologyFields.ConditionCode, TerminologySourceScopes.SnomedGps],
-    ['Procedure', VeterinaryTerminologyFields.ProcedureCode, TerminologySourceScopes.SnomedGps],
+    ['Procedure', VeterinaryTerminologyFields.ProcedureCode, TerminologySourceScopes.Ichi],
     ['DiagnosticReport', VeterinaryTerminologyFields.DiagnosticReportCode, TerminologySourceScopes.Loinc],
     ['Observation', VeterinaryTerminologyFields.ObservationCode, TerminologySourceScopes.Loinc],
     ['AllergyIntolerance', VeterinaryTerminologyFields.AllergyIntoleranceCode, TerminologySourceScopes.SnomedGps],
@@ -35,6 +35,22 @@ test('returns field-level capabilities for all veterinary creation use cases', (
     assert.equal(capability.attributes.flatClaims.code.startsWith(`${resourceType}.`), true);
     assert.equal(capability.attributes.flatClaims.display.endsWith('-display'), true);
   }
+});
+
+test('declares ICHI as a pinned local catalog rather than a hosted UMLS source', () => {
+  const capability = terminologyCapabilities({
+    sector: 'health-care', jurisdiction: 'CA-BC', claim: 'Procedure.code',
+  })[0];
+  assert(capability);
+  assert.deepEqual(
+    capability.attributes.sources.find(({ id }) => id === TerminologySourceScopes.Ichi),
+    {
+      id: TerminologySourceScopes.Ichi,
+      system: 'http://id.who.int/ichi',
+      availability: 'catalog',
+      globallyUsable: true,
+    },
+  );
 });
 
 test('offers animal breed candidates through the FHIR animal extension only to animal sectors', () => {

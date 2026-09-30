@@ -56,3 +56,32 @@ test('searches an imported reviewed language label without changing code identit
     language: 'es',
   }]);
 });
+
+test('does not mix official regional linguistic variants for an explicit BCP 47 request', async () => {
+  const source = new CatalogCandidateSource([{
+    language: 'es-ES',
+    data: [{
+      id: TerminologySystems.Loinc,
+      attributes: { '18785-6': 'Informe radiológico de España' },
+      meta: { source: TerminologySourceScopes.Loinc, license: 'https://loinc.org/license/' },
+    }],
+  }, {
+    language: 'es-MX',
+    data: [{
+      id: TerminologySystems.Loinc,
+      attributes: { '18785-6': 'Informe radiológico de México' },
+      meta: { source: TerminologySourceScopes.Loinc, license: 'https://loinc.org/license/' },
+    }],
+  }]);
+
+  assert.deepEqual(await source.search({
+    text: 'informe radiológico', language: 'es-ES',
+    sources: [TerminologySourceScopes.Loinc], limit: 10,
+  }), [{
+    source: TerminologySourceScopes.Loinc,
+    system: TerminologySystems.Loinc,
+    code: '18785-6',
+    display: 'Informe radiológico de España',
+    language: 'es',
+  }]);
+});

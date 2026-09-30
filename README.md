@@ -166,11 +166,21 @@ do not use jurisdiction as part of terminology identity.
 
 Current defaults use LOINC for report and observation codes, GPS for globally
 usable clinical concepts, ICD-10 as an additional condition classification,
+ICHI as the international intervention classification for `Procedure.code`,
 WHO ATC for human vaccines/allergy products and WHO ATCvet for veterinary
 vaccines/allergy products. Full SNOMED CT and its veterinary extension are
 returned only where jurisdiction policy permits them. The GPS is globally
 available but intentionally omits relationships and hierarchies; its official
 content and limitations are documented by [SNOMED International](https://www.snomed.org/gps).
+
+These code systems are not interchangeable. WHO ICD-10 classifies diagnoses;
+ICHI classifies interventions. ICD-10-CM and ICD-10-PCS are United States
+clinical modifications, and CIE-10-ES Diagnósticos/Procedimientos are Spanish
+jurisdictional adaptations. They may be added later under distinct source and
+system identities, but are never aliases for WHO ICD-10 or ICHI. ICHI is loaded
+only from an explicitly pinned WHO artifact normalized into a licensed local
+catalog. The WHO maintenance browser is a changing work-in-progress source, so
+the service never downloads or labels its `current` view as a stable release.
 
 Commercial vaccine products are deliberately outside this service for the MVP.
 The caller stores the administered product as free text. The terminology
@@ -234,6 +244,18 @@ npm run build
 TERMINOLOGY_CATALOG_DIR=/var/lib/terminology/catalogs \
   node dist/cli.js import /imports/primary-document.json
 ```
+
+Import the official source-language LOINC release and then any official
+linguistic variants included in that exact distribution. LOINC downloads
+require acceptance of the LOINC licence; the release files remain outside Git
+and container images.
+
+The importer streams CSV rather than loading the release into one large string,
+joins translations by `LOINC_NUM`, and uses lifecycle state only from the same
+release's `Loinc.csv`. Regional variants are kept separate: an `es-ES` request
+cannot silently receive `es-MX`. Translation coverage is partial by design; a
+missing official designation stays missing and may fall back explicitly to the
+English display at the read boundary.
 
 The importer writes separate `active` and `inactive` catalog artifacts for the
 same system, language and release. Candidate search and the default offline

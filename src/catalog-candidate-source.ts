@@ -9,10 +9,15 @@ function normalized(value: string): string {
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('en');
 }
 
-function languageMatches(requested: string, available: string): boolean {
+function languageRank(requested: string, available: string): number | undefined {
   const request = requested.trim().toLowerCase();
   const candidate = available.trim().toLowerCase();
-  return request === candidate || request.split('-')[0] === candidate.split('-')[0];
+  if (request === candidate) return 0;
+  const requestBase = request.split('-')[0];
+  const candidateBase = candidate.split('-')[0];
+  if (requestBase !== candidateBase) return undefined;
+  if (request.includes('-') && candidate.includes('-')) return undefined;
+  return 1;
 }
 
 /** Searches only imported, provenance-labelled catalog fragments. */
@@ -28,7 +33,7 @@ export class CatalogCandidateSource implements CandidateSource {
     const systems = new Set(input.systems ?? []);
     const sources = new Set(input.sources ?? []);
     const codePrefixes = input.codePrefixes ?? [];
-    const candidates: Array<TerminologyCandidate & { rank: number }> = [];
+    const candidates: Array<TerminologyCandidate & { rank: number; languageRank: number }> = [];
 
     for (const catalog of this.#catalogs) {
       for (const resource of catalog.data) {
@@ -36,7 +41,8 @@ export class CatalogCandidateSource implements CandidateSource {
         if (lifecycleStatus === 'inactive') continue;
         const source = typeof resource.meta?.source === 'string' ? resource.meta.source : '';
         const language = resource.language ?? catalog.language ?? '';
-        if (!source || !languageMatches(input.language, language)) continue;
+        const localeRank = languageRank(input.language, language);
+        if (!source || localeRank === undefined) continue;
         if (systems.size > 0 && !systems.has(resource.id)) continue;
         if (sources.size > 0 && !sources.has(source)) continue;
         for (const [code, display] of Object.entries(resource.attributes)) {
@@ -51,13 +57,22 @@ export class CatalogCandidateSource implements CandidateSource {
             display,
             language: language.toLowerCase().split('-')[0]!,
             rank: index === 0 ? 0 : 1,
+            languageRank: localeRank,
           });
         }
       }
     }
+    const identities = new Set<string>();
     return candidates
-      .sort((left, right) => left.rank - right.rank || left.display.localeCompare(right.display))
+      .sort((left, right) => left.languageRank - right.languageRank
+        || left.rank - right.rank || left.display.localeCompare(right.display))
+      .filter((candidate) => {
+        const identity = `${candidate.source}\u0000${candidate.system}\u0000${candidate.code}`;
+        if (identities.has(identity)) return false;
+        identities.add(identity);
+        return true;
+      })
       .slice(0, input.limit ?? 20)
-      .map(({ rank: _rank, ...candidate }) => candidate);
+      .map(({ rank: _rank, languageRank: _languageRank, ...candidate }) => candidate);
   }
 }

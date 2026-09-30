@@ -151,6 +151,23 @@ test('leaves a local-only ATCvet request to the catalog adapter without failing 
   assert.equal(requested, false);
 });
 
+test('leaves ICHI to the pinned official catalog rather than inventing a UMLS source', async () => {
+  let requested = false;
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    fetch: async () => {
+      requested = true;
+      return Response.json({ result: { results: [] } });
+    },
+  });
+
+  assert.deepEqual(await client.search({
+    text: 'biopsy', language: 'en', systems: [TerminologySystems.Ichi],
+    sources: [TerminologySourceScopes.Ichi],
+  }), []);
+  assert.equal(requested, false);
+});
+
 test('does not disclose the UMLS API key when the upstream rejects a request', async () => {
   const client = new UmlsClient({
     apiKey: 'top-secret',
