@@ -26,30 +26,6 @@ under shared contracts without importing a product package.
 
 ## Preserve immunization meaning
 
-- Use canonical FHIR SearchParameter flat claims as public selectors:
-  `Immunization.vaccine-code` and `Immunization.target-disease`.
-- Derive legacy `resourceType` and FHIR element-path coordinates from the
-  governed capability. Never accept them as independent policy.
-- For animal vaccines, map the exact NCBI taxonomy context to the applicable
-  WHO ATCvet QI branch before searching candidates.
-- Keep vaccine class and target disease separate. Never infer a disease from a
-  trade name or treat an ATCvet class as a product identifier.
-- Return international code, canonical English `display` and requested-language
-  `text` separately. Never invent a translation.
-- Use WHO ICD-10 for international diagnoses and WHO ICHI for international
-  interventions. Keep ICD-10-CM, ICD-10-PCS and CIE-10-ES under distinct
-  jurisdictional identities; never alias them to ICD-10 or ICHI.
-- Import LOINC translations only from the linguistic variants shipped with the
-  same pinned official release. Preserve exact BCP 47 variants, partial
-  coverage, lifecycle state, licence and source-file provenance.
-- Treat the WHO ICHI maintenance browser as work in progress. Search only a
-  pinned, provenance-labelled local artifact; never promote `current` as a
-  reproducible release.
-- Keep machine-generated translations in a separate future source scope with
-  explicit provenance. Never write them into official terminology catalogs.
-- Treat the administered commercial product as free text in the MVP. Future
-  barcode/regional product lookup is a separate adapter and endpoint family.
-
 ## Change safely
 
 1. Start with the smallest failing contract test and a `Flow contract:` comment.

@@ -250,13 +250,6 @@ linguistic variants included in that exact distribution. LOINC downloads
 require acceptance of the LOINC licence; the release files remain outside Git
 and container images.
 
-The importer streams CSV rather than loading the release into one large string,
-joins translations by `LOINC_NUM`, and uses lifecycle state only from the same
-release's `Loinc.csv`. Regional variants are kept separate: an `es-ES` request
-cannot silently receive `es-MX`. Translation coverage is partial by design; a
-missing official designation stays missing and may fall back explicitly to the
-English display at the read boundary.
-
 The importer writes separate `active` and `inactive` catalog artifacts for the
 same system, language and release. Candidate search and the default offline
 creation snapshot read only `active`; exact-code label lookup tries active
