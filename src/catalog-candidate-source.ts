@@ -32,6 +32,8 @@ export class CatalogCandidateSource implements CandidateSource {
 
     for (const catalog of this.#catalogs) {
       for (const resource of catalog.data) {
+        const lifecycleStatus = resource.meta?.lifecycleStatus ?? catalog.meta?.lifecycleStatus;
+        if (lifecycleStatus === 'inactive') continue;
         const source = typeof resource.meta?.source === 'string' ? resource.meta.source : '';
         const language = resource.language ?? catalog.language ?? '';
         if (!source || !languageMatches(input.language, language)) continue;

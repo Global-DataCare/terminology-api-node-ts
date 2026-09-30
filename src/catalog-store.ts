@@ -60,7 +60,10 @@ export async function storeCatalog(
   const source = catalog.data.length === 1 && typeof catalog.data[0]?.meta?.source === 'string'
     ? `--${safeFilePart(catalog.data[0].meta.source)}`
     : '';
-  const fileName = `${safeFilePart(catalog.language!)}${source}--${safeFilePart(version)}.json`;
+  const lifecycleStatus = typeof catalog.meta?.lifecycleStatus === 'string'
+    ? `--${safeFilePart(catalog.meta.lifecycleStatus)}`
+    : '';
+  const fileName = `${safeFilePart(catalog.language!)}${source}${lifecycleStatus}--${safeFilePart(version)}.json`;
   await mkdir(catalogDirectory, { recursive: true });
   const temporary = join(catalogDirectory, `.${fileName}.${process.pid}.tmp`);
   const target = join(catalogDirectory, fileName);

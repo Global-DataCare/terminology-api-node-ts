@@ -49,7 +49,9 @@ export function buildTerminologySnapshotDistribution(input: Readonly<{
     id: string; system: string; version: string; license: string; provenance: string;
   }>>();
   const terminologyVersions: Record<string, string> = {};
-  const data = input.catalogs.flatMap((catalog) => catalog.data.map((resource) => {
+  const data = input.catalogs.flatMap((catalog) => catalog.data.flatMap((resource) => {
+    const lifecycleStatus = resource.meta?.lifecycleStatus ?? catalog.meta?.lifecycleStatus;
+    if (lifecycleStatus === 'inactive') return [];
     const metadata = catalogMetadata(catalog, resource, capabilities);
     const sourceKey = [metadata.source, metadata.system, metadata.versionId].join('\u0000');
     sourceRecords.set(sourceKey, Object.freeze({
@@ -60,7 +62,7 @@ export function buildTerminologySnapshotDistribution(input: Readonly<{
       provenance: metadata.provenance,
     }));
     terminologyVersions[metadata.system] = metadata.versionId;
-    return {
+    return [{
       type: resource.type === 'terminology-value-set'
         ? 'terminology-value-set' as const
         : 'terminology-system' as const,
@@ -73,7 +75,7 @@ export function buildTerminologySnapshotDistribution(input: Readonly<{
         sources: [metadata.source],
         flatClaims: metadata.flatClaims,
       },
-    };
+    }];
   }));
   const snapshot = parseTerminologySnapshot({
     jsonapi: { version: '1.1' },

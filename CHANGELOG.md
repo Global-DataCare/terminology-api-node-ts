@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Release `0.2.22` with separate active and inactive SNOMED GPS language
+  catalogs. Candidate creation and default offline snapshots exclude inactive
+  concepts, while exact-code translation can return them with `active: false`.
+- Correct GPS license provenance to the release's CC BY-ND 4.0 terms and index
+  regional English labels under their base language for canonical display.
+
 - Release `0.2.21` so international candidate searches bypass the
   jurisdiction-bound reviewed-mapping cache instead of failing on an omitted
   jurisdiction.
