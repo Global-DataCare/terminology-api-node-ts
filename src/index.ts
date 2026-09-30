@@ -9,6 +9,7 @@ import { SnomedFhirClient } from './snomed-fhir-client.js';
 import { parseSnomedEditionVersions } from './snomed-edition-config.js';
 import { NcbiTaxonomyClient } from './ncbi-taxonomy-client.js';
 import { buildTerminologySnapshotDistribution } from './snapshot-distribution.js';
+import { AtcVetSpeciesCandidateSource } from './atcvet-species-candidate-source.js';
 
 const apiKey = process.env.UMLS_API_KEY?.trim();
 if (!apiKey) throw new Error('UMLS_API_KEY is required');
@@ -35,6 +36,7 @@ const source = new UmlsClient({
   ...(process.env.UMLS_BASE_URL ? { baseUrl: process.env.UMLS_BASE_URL } : {}),
 });
 const candidateSource = new CompositeCandidateSource([
+  new AtcVetSpeciesCandidateSource(),
   new CatalogCandidateSource(catalogs),
   source,
 ]);

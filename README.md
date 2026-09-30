@@ -142,6 +142,15 @@ common name when present. NCBI is not treated as a multilingual translation
 service: non-English text must come from a reviewed local catalog with source
 provenance, otherwise only the scientific/English display is returned.
 
+Candidate search for that claim also exposes the closed ten-species NCBI set
+that can select an ATCvet QI branch. DataConv may query the complete source
+label and progressively shorter prefixes in the sheet's BCP 47 language and
+then English. The service returns candidates only; it does not declare that a
+prefix confirms species. DataConv ranks ambiguity with its configured model
+and permits a unique four-character-or-longer no-model routing fallback. A
+three-character-only, ambiguous or unsupported result remains unresolved and
+cannot be sent as `ncbiTaxonomyId` to the vaccine search.
+
 For a ValueSet-bound field this route first validates membership. An incoming
 out-of-set code may still be rendered with the `Coding.display` supplied by the
 source resource, but this service returns no generated label and the code is
