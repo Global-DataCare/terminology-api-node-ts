@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Release `0.2.26` preferring each official translated LOINC `SHORTNAME` for
+  user-facing candidates, with linguistic display, long common name and formal
+  name as ordered fallbacks. Exclude Alpha `ConsumerName` from clinical flows.
+
 - Release `0.2.25` with a one-command importer for a complete official LOINC
   distribution. It reads `Loinc.csv` once, follows the release's linguistic
   variant registry and imports every listed BCP 47 locale.
