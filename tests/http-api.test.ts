@@ -498,13 +498,13 @@ test('defaults omitted language, FHIR version and jurisdiction to English R4 int
   });
 });
 
-test('applies the same query defaults before checking the reviewed mapping cache', async (t) => {
-  let reviewedInput: Record<string, unknown> | undefined;
+test('uses query defaults and skips the jurisdiction-bound reviewed cache for international searches', async (t) => {
+  let reviewedCacheCalled = false;
   const server = createTerminologyServer({
     reviewedMappings: {
       findApproved: async (input) => {
-        reviewedInput = input as unknown as Record<string, unknown>;
-        return undefined;
+        reviewedCacheCalled = true;
+        throw new Error(`must not query jurisdiction-bound cache: ${input.jurisdiction}`);
       },
       record: async () => { throw new Error('must not record'); },
     },
@@ -524,10 +524,7 @@ test('applies the same query defaults before checking the reviewed mapping cache
   const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?${query}`);
 
   assert.equal(response.status, 200);
-  assert.deepEqual(reviewedInput, {
-    text: 'otitis externa', language: 'en', fhirVersion: 'R4', sector: 'animal-care',
-    jurisdiction: '', resourceType: 'Condition', field: 'Condition.code',
-  });
+  assert.equal(reviewedCacheCalled, false);
 });
 
 test('derives resource type from the canonical claim and rejects a conflicting legacy value', async (t) => {

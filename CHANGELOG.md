@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Release `0.2.21` so international candidate searches bypass the
+  jurisdiction-bound reviewed-mapping cache instead of failing on an omitted
+  jurisdiction.
+
 - Release `0.2.20` so candidate searches apply the documented English and R4
   defaults before consulting the encrypted reviewed-mapping cache.
 
