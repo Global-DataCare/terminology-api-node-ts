@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Release `0.2.23` with a 1 GiB runtime limit and a startup probe so the full
+  GPS active/inactive catalogs can be indexed without GKE OOM kills or
+  premature liveness restarts.
+
 - Release `0.2.22` with separate active and inactive SNOMED GPS language
   catalogs. Candidate creation and default offline snapshots exclude inactive
   concepts, while exact-code translation can return them with `active: false`.

@@ -31,4 +31,13 @@ test('recreates the single terminology pod because its catalog PVC is ReadWriteO
   assert.match(deployment, /accessModes:\s*\[ReadWriteOnce\]/);
 });
 
+test('allows the full GPS catalogs to initialize before health probes enforce availability', async () => {
+  const deployment = await readFile(new URL('../deploy/kubernetes.yaml', import.meta.url), 'utf8');
+
+  assert.match(deployment, /startupProbe:\s*\n\s*httpGet:\s*\{ path: \/health, port: http \}/);
+  assert.match(deployment, /failureThreshold:\s*30/);
+  assert.match(deployment, /requests:\s*\{ cpu: 100m, memory: 512Mi \}/);
+  assert.match(deployment, /limits:\s*\{ cpu: 1, memory: 1Gi \}/);
+});
+
 
