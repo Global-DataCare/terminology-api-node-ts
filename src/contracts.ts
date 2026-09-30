@@ -149,6 +149,8 @@ export type ExactCodeLabels = Readonly<{
   displayLanguage?: 'en';
   valueSetMember?: true;
   terminologyVersion?: string;
+  /** False keeps a historic code translatable while preventing new selection. */
+  active?: boolean;
 }>;
 
 export type TerminologySystemResource = Readonly<{

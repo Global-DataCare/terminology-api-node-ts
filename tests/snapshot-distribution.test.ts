@@ -49,14 +49,29 @@ test('refuses to distribute a catalog whose licence provenance is absent', () =>
   }), /terminology_catalog_license_required/);
 });
 
-function catalog(language: string, attributes: Record<string, string>) {
+test('keeps the optional inactive terminology out of the default creation snapshot', () => {
+  const active = catalog('en', { '8310-5': 'Body temperature' }, 'active');
+  const inactive = catalog('en', { '9999-9': 'Historic measurement' }, 'inactive');
+
+  const distribution = buildTerminologySnapshotDistribution({
+    sector: 'health-care', jurisdiction: 'ES', fhirVersion: 'R4', release: '2026-09',
+    generatedAt: '2026-09-28T12:00:00.000Z',
+    downloadUrl: 'https://terminology.example/v1/terminology/snapshot',
+    catalogs: [active, inactive],
+  });
+
+  assert.deepEqual(distribution.snapshot.data.map((entry) => Object.keys(entry.attributes)), [['8310-5']]);
+});
+
+function catalog(language: string, attributes: Record<string, string>, lifecycleStatus?: 'active' | 'inactive') {
   return {
-    id: 'urn:org.loinc', language, meta: { versionId: '2.78' },
+    id: 'urn:org.loinc', language, meta: { versionId: '2.78', ...(lifecycleStatus ? { lifecycleStatus } : {}) },
     data: [{
       type: 'terminology-system', id: LOINC, language, attributes,
       meta: {
         source: TerminologySourceScopes.Loinc, versionId: '2.78',
         license: 'https://loinc.org/license/', provenance: 'official-release',
+        ...(lifecycleStatus ? { lifecycleStatus } : {}),
       },
     }],
   };

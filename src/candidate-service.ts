@@ -21,7 +21,7 @@ function languageCandidates(value: string): readonly string[] {
   return [...new Set([locale, base].filter(Boolean))];
 }
 
-type LocalLabel = Readonly<{ display: string; language: string; source?: string }>;
+type LocalLabel = Readonly<{ display: string; language: string; source?: string; active?: boolean }>;
 
 /** Resolves UMLS candidates and reviewed catalog labels without changing code identity. */
 export class CandidateService {
@@ -47,10 +47,15 @@ export class CandidateService {
         if (!language || !resource.id) continue;
         for (const [code, display] of Object.entries(resource.attributes)) {
           if (code && display) {
-            const key = this.#key(language, resource.id, code);
-            const labels = this.#labels.get(key) ?? [];
-            labels.push({ display, language, ...(source ? { source } : {}) });
-            this.#labels.set(key, labels);
+            const lifecycleStatus = resource.meta?.lifecycleStatus ?? catalog.meta?.lifecycleStatus;
+            const active = lifecycleStatus === 'active' ? true : lifecycleStatus === 'inactive' ? false : undefined;
+            const label = { display, language, ...(source ? { source } : {}), ...(active === undefined ? {} : { active }) };
+            for (const indexedLanguage of new Set([language, language.split('-')[0]!])) {
+              const key = this.#key(indexedLanguage, resource.id, code);
+              const labels = this.#labels.get(key) ?? [];
+              labels.push(label);
+              this.#labels.set(key, labels);
+            }
           }
         }
       }
@@ -146,6 +151,7 @@ export class CandidateService {
       ...(input.version ? { version: input.version } : {}),
       ...(text ? { text: text.display, textLanguage: text.language } : {}),
       ...(display ? { display: display.display, displayLanguage: 'en' as const } : {}),
+      ...(text?.active !== undefined ? { active: text.active } : display?.active !== undefined ? { active: display.active } : {}),
     };
   }
 

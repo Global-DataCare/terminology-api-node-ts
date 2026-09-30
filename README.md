@@ -235,6 +235,13 @@ TERMINOLOGY_CATALOG_DIR=/var/lib/terminology/catalogs \
   node dist/cli.js import /imports/primary-document.json
 ```
 
+The importer writes separate `active` and `inactive` catalog artifacts for the
+same system, language and release. Candidate search and the default offline
+creation snapshot read only `active`; exact-code label lookup tries active
+labels first and may return an inactive historic label with `active: false`.
+This keeps inactive terminology available for translation without offering it
+when users create new data. Language packs follow the same split.
+
 The same command works through `kubectl exec`, but the repeatable Kubernetes
 path is `deploy/import-job.example.yaml`: run a short-lived Job with the same
 immutable image and PVC. Restart the API Deployment after an import so every
