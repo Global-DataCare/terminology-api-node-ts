@@ -257,6 +257,17 @@ TERMINOLOGY_CATALOG_DIR=/var/lib/terminology/catalogs \
 This produces `es--ICD10--2008.json`; it does not ingest the more specific
 CIE-10-ES diagnosis or procedure codes under the WHO ICD-10 URI.
 
+AEMPS publishes separate Spanish master dictionaries for human ATC (CIMA) and
+veterinary ATCvet (CIMA Vet). Import each dated API snapshot under its own WHO
+coding-system identity; neither dictionary is a translation fallback for the
+other:
+
+The importer reads every paginated master row, rejects incomplete snapshots and
+stores only syntactically canonical ATC/ATCvet codes. AEMPS-local placeholders
+such as codes containing underscores are counted in provenance but are not
+misrepresented as WHO codes. The date is mandatory because AEMPS updates these
+operational masters independently of a named WHO release.
+
 Import the official source-language LOINC release and then any official
 linguistic variants included in that exact distribution. LOINC downloads
 require acceptance of the LOINC licence; the release files remain outside Git
