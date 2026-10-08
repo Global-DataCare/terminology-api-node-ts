@@ -20,7 +20,9 @@ function containsEveryClinicalWord(query: string, display: string): boolean {
   const requested = clinicalTokens(query);
   const available = clinicalTokens(display);
   return requested.length > 0 && requested.every((left) => available.some((right) => (
-    left === right || left.includes(right) || right.includes(left)
+    left === right || (Math.min(left.length, right.length) >= 5 && (
+      left.includes(right) || right.includes(left) || left.slice(0, 5) === right.slice(0, 5)
+    ))
   )));
 }
 
