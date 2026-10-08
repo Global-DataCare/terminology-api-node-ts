@@ -85,3 +85,25 @@ test('does not mix official regional linguistic variants for an explicit BCP 47 
     language: 'es',
   }]);
 });
+
+test('does not match a medicine to a short generic word inside a catalog display', async () => {
+  const source = new CatalogCandidateSource([{
+    language: 'es',
+    data: [{
+      id: TerminologySystems.Atc,
+      attributes: {
+        N02BE01: 'Paracetamol',
+        R05X: 'Otros preparados para el resfriado',
+      },
+      meta: { source: TerminologySourceScopes.Atc, license: 'AEMPS test fixture' },
+    }],
+  }]);
+
+  const candidates = await source.search({
+    text: 'paracetamol', language: 'es', sources: [TerminologySourceScopes.Atc], limit: 20,
+  });
+
+  assert.deepEqual(candidates.map(({ code, display }) => ({ code, display })), [
+    { code: 'N02BE01', display: 'Paracetamol' },
+  ]);
+});
