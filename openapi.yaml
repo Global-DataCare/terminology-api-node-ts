@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Terminology Candidate API
-  version: 0.2.28
+  version: 0.2.29
   description: Jurisdiction-aware terminology capabilities and candidate discovery backed by hosted UMLS, reviewed catalogs and private FHIR terminology services.
 paths:
   /health:
