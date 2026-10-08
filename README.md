@@ -254,6 +254,9 @@ TERMINOLOGY_CATALOG_DIR=/var/lib/terminology/catalogs \
   node dist/cli.js import /imports/primary-document.json
 ```
 
+This produces `es--ICD10--2008.json`; it does not ingest the more specific
+CIE-10-ES diagnosis or procedure codes under the WHO ICD-10 URI.
+
 Import the official source-language LOINC release and then any official
 linguistic variants included in that exact distribution. LOINC downloads
 require acceptance of the LOINC licence; the release files remain outside Git
