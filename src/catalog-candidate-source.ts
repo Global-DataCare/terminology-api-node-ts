@@ -9,6 +9,21 @@ function normalized(value: string): string {
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('en');
 }
 
+const SEARCH_STOP_WORDS = new Set(['and', 'con', 'de', 'del', 'el', 'en', 'la', 'las', 'los', 'of', 'the', 'with']);
+
+function clinicalTokens(value: string): readonly string[] {
+  return (normalized(value).match(/[a-z0-9]+/g) ?? [])
+    .filter((token) => token.length >= 3 && !SEARCH_STOP_WORDS.has(token));
+}
+
+function containsEveryClinicalWord(query: string, display: string): boolean {
+  const requested = clinicalTokens(query);
+  const available = clinicalTokens(display);
+  return requested.length > 0 && requested.every((left) => available.some((right) => (
+    left === right || left.includes(right) || right.includes(left)
+  )));
+}
+
 function languageRank(requested: string, available: string): number | undefined {
   const request = requested.trim().toLowerCase();
   const candidate = available.trim().toLowerCase();
@@ -49,14 +64,14 @@ export class CatalogCandidateSource implements CandidateSource {
           if (codePrefixes.length && !codePrefixes.some((prefix) => code.startsWith(prefix))) continue;
           const searchable = normalized(display);
           const index = searchable.indexOf(query);
-          if (index < 0) continue;
+          if (index < 0 && !containsEveryClinicalWord(query, display)) continue;
           candidates.push({
             source,
             system: resource.id,
             code,
             display,
             language: language.toLowerCase().split('-')[0]!,
-            rank: index === 0 ? 0 : 1,
+            rank: index === 0 ? 0 : index > 0 ? 1 : 2,
             languageRank: localeRank,
           });
         }
