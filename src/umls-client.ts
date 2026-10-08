@@ -32,9 +32,12 @@ function sharesClinicalTerm(text: string, code: string, display: string): boolea
   const requested = comparableTokens(text);
   const candidate = comparableTokens(display);
   return requested.some((left) => candidate.some((right) => {
-    if (left === right || left.includes(right) || right.includes(left)) return true;
+    if (left === right) return true;
     const sharedPrefixLength = Math.min(5, left.length, right.length);
-    return sharedPrefixLength >= 4 && left.slice(0, sharedPrefixLength) === right.slice(0, sharedPrefixLength);
+    return sharedPrefixLength === 5 && (
+      left.includes(right) || right.includes(left)
+      || left.slice(0, sharedPrefixLength) === right.slice(0, sharedPrefixLength)
+    );
   }));
 }
 

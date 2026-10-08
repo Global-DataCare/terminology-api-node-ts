@@ -77,6 +77,24 @@ test('returns no candidate rather than an unrelated diagnosis', async () => {
 
   assert.deepEqual(candidates, []);
 });
+
+test('does not confuse a four-letter generic word with a longer medicine name', async () => {
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    fetch: async () => Response.json({ result: { results: [
+      { rootSource: 'ATC', ui: 'N02BE01', name: 'Paracetamol' },
+      { rootSource: 'ATC', ui: 'R05X', name: 'Otros preparados para el resfriado' },
+    ] } }),
+  });
+
+  const candidates = await client.search({
+    text: 'paracetamol', language: 'es', systems: ['http://www.whocc.no/atc'], sources: ['ATC'], limit: 20,
+  });
+
+  assert.deepEqual(candidates.map(({ code, display }) => ({ code, display })), [
+    { code: 'N02BE01', display: 'Paracetamol' },
+  ]);
+});
 import { TerminologySourceScopes, TerminologySystems } from '../src/veterinary-use-case-policy.ts';
 
 test('searches UMLS source codes for the requested canonical systems', async () => {
