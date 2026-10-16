@@ -13,7 +13,9 @@ const clientId = 'local-portal-bff';
 const context = {
   runtime: { runtimeId: 'local-oidc-issuer', runtimeType: 'web-bff' },
 };
-const wallet = new NodeManagedWallet();
+const wallet = new NodeManagedWallet({
+  policy: { defaults: { 'openid-id-token-signing': 'ML-DSA-44' } },
+});
 await wallet.provisionManagedKeys(context, {
   ownerScope: 'runtime',
   purposes: ['openid-id-token-signing'],
@@ -40,7 +42,7 @@ const accessTokenProvider = async () => {
 
 const bearerAuthenticator = createTerminologyBearerAuthenticator({
   trustedOidcProviders: [{
-    issuer, audience, jwksUri, clientIds: [clientId], algorithms: ['ES384'],
+    issuer, audience, jwksUri, clientIds: [clientId], algorithms: ['ML-DSA-44'],
   }],
   fetchImplementation: async (input) => {
     assert.equal(String(input), jwksUri);

@@ -1,7 +1,8 @@
-import { timingSafeEqual } from 'node:crypto';
-import { createLocalJWKSet, decodeJwt, jwtVerify, type JSONWebKeySet } from 'jose';
+import { createPublicKey, timingSafeEqual, verify, type JsonWebKey } from 'node:crypto';
+import { createLocalJWKSet, decodeJwt, decodeProtectedHeader, jwtVerify, type JSONWebKeySet, type JWTPayload } from 'jose';
 
-const SUPPORTED_ALGORITHMS = new Set(['ES384', 'ES256', 'RS256']);
+const ML_DSA_ALGORITHMS = new Set(['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87']);
+const SUPPORTED_ALGORITHMS = new Set(['ES384', 'ES256', 'RS256', ...ML_DSA_ALGORITHMS]);
 const JWKS_CACHE_MS = 5 * 60_000;
 const MAX_TOKEN_TTL_SECONDS = 5 * 60;
 
@@ -19,7 +20,7 @@ export interface TerminologyBearerAuthenticator {
 
 type JwksCacheEntry = {
   loadedAt: number;
-  promise: Promise<ReturnType<typeof createLocalJWKSet>>;
+  promise: Promise<JSONWebKeySet>;
 };
 
 export function parseTrustedOidcProviders(value: string | undefined): TrustedOidcProvider[] {
@@ -60,7 +61,7 @@ export function createTerminologyBearerAuthenticator(options: Readonly<{
   const fetchImplementation = options.fetchImplementation ?? fetch;
   const jwksCache = new Map<string, JwksCacheEntry>();
 
-  const resolveJwks = async (provider: TrustedOidcProvider) => {
+  const resolveJwks = async (provider: TrustedOidcProvider): Promise<JSONWebKeySet> => {
     const cached = jwksCache.get(provider.jwksUri);
     if (cached && Date.now() - cached.loadedAt < JWKS_CACHE_MS) return cached.promise;
     const promise = (async () => {
@@ -68,7 +69,7 @@ export function createTerminologyBearerAuthenticator(options: Readonly<{
       if (!response.ok) throw new Error(`OIDC JWKS download failed (${response.status})`);
       const document = await response.json() as JSONWebKeySet;
       if (!document || !Array.isArray(document.keys)) throw new Error('OIDC JWKS response is invalid');
-      return createLocalJWKSet(document);
+      return document;
     })();
     jwksCache.set(provider.jwksUri, { loadedAt: Date.now(), promise });
     try {
@@ -88,13 +89,19 @@ export function createTerminologyBearerAuthenticator(options: Readonly<{
         const unverified = decodeJwt(supplied);
         const provider = providers.find((candidate) => candidate.issuer === unverified.iss);
         if (!provider) return false;
-        const { payload } = await jwtVerify(supplied, await resolveJwks(provider), {
-          issuer: provider.issuer,
-          audience: provider.audience,
-          algorithms: [...provider.algorithms],
-          typ: 'at+jwt',
-          clockTolerance: 5,
-        });
+        const protectedHeader = decodeProtectedHeader(supplied);
+        const algorithm = clean(protectedHeader.alg);
+        if (!provider.algorithms.includes(algorithm)) return false;
+        const payload = ML_DSA_ALGORITHMS.has(algorithm)
+          ? await verifyMlDsaJwt(supplied, provider, await resolveJwks(provider))
+          : (await jwtVerify(supplied, createLocalJWKSet(await resolveJwks(provider)), {
+              issuer: provider.issuer,
+              audience: provider.audience,
+              algorithms: [...provider.algorithms.filter((candidate) => !ML_DSA_ALGORITHMS.has(candidate))],
+              typ: 'at+jwt',
+              clockTolerance: 5,
+            })).payload;
+        if (!payload) return false;
         if (!Number.isInteger(payload.iat) || !Number.isInteger(payload.exp)) return false;
         if (payload.exp! <= payload.iat! || payload.exp! - payload.iat! > MAX_TOKEN_TTL_SECONDS) return false;
         const clientId = clean(payload.client_id);
@@ -106,6 +113,39 @@ export function createTerminologyBearerAuthenticator(options: Readonly<{
       }
     },
   };
+}
+
+async function verifyMlDsaJwt(
+  token: string,
+  provider: TrustedOidcProvider,
+  jwks: JSONWebKeySet,
+): Promise<JWTPayload | undefined> {
+  const parts = token.split('.');
+  if (parts.length !== 3) return undefined;
+  const header = decodeProtectedHeader(token);
+  const algorithm = clean(header.alg);
+  const keyId = clean(header.kid);
+  if (header.typ !== 'at+jwt' || !ML_DSA_ALGORITHMS.has(algorithm) || !keyId) return undefined;
+  const publicJwk = jwks.keys.find((key) => key.kid === keyId
+    && key.alg === algorithm
+    && (!key.use || key.use === 'sig'));
+  if (!publicJwk || publicJwk.kty !== 'AKP') return undefined;
+  const valid = verify(
+    null,
+    Buffer.from(`${parts[0]}.${parts[1]}`, 'ascii'),
+    createPublicKey({ key: publicJwk as JsonWebKey, format: 'jwk' }),
+    Buffer.from(parts[2]!, 'base64url'),
+  );
+  if (!valid) return undefined;
+  const payload = decodeJwt(token);
+  const now = Math.floor(Date.now() / 1_000);
+  const audienceMatches = payload.aud === provider.audience
+    || (Array.isArray(payload.aud) && payload.aud.includes(provider.audience));
+  if (payload.iss !== provider.issuer || !audienceMatches) return undefined;
+  if (!Number.isInteger(payload.exp) || payload.exp! <= now - 5) return undefined;
+  if (payload.nbf !== undefined && (!Number.isInteger(payload.nbf) || payload.nbf! > now + 5)) return undefined;
+  if (!Number.isInteger(payload.iat) || payload.iat! > now + 5) return undefined;
+  return payload;
 }
 
 function constantTimeEqual(expected: string, supplied: string): boolean {

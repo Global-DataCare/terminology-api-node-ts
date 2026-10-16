@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Release `0.2.34` accepting RFC 9964 `ML-DSA-44`, `ML-DSA-65` and
+  `ML-DSA-87` signatures for short-lived backend OIDC access tokens while
+  retaining explicitly allowlisted classical algorithms for existing clients.
+
 - Release `0.2.33` adding short-lived backend OIDC access-token validation
   against explicit issuer, audience, JWKS, algorithm and client-ID allowlists,
   while retaining the static service bearer during migration.

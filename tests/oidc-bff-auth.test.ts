@@ -1,5 +1,6 @@
 // Flow contract: a subscribed BFF presents a short-lived backend access token whose trusted issuer key, audience and client identity are verified before terminology data is returned.
 import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { once } from 'node:events';
 import test from 'node:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
@@ -13,6 +14,42 @@ const issuer = 'https://identity.example';
 const audience = 'https://terminology.example';
 const jwksUri = 'https://identity.example/.well-known/jwks.json';
 const clientId = 'portal-bff';
+
+test('accepts an RFC 9964 ML-DSA-44 backend access token from an allowlisted client', async () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-44');
+  const publicJwk = publicKey.export({ format: 'jwk' });
+  publicJwk.kid = 'issuer-pqc-key-1';
+  publicJwk.alg = 'ML-DSA-44';
+  publicJwk.use = 'sig';
+  const authenticator = createTerminologyBearerAuthenticator({
+    trustedOidcProviders: [{
+      issuer,
+      audience,
+      jwksUri,
+      clientIds: [clientId],
+      algorithms: ['ML-DSA-44'],
+    }],
+    fetchImplementation: async () => Response.json({ keys: [publicJwk] }),
+  });
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({
+    alg: 'ML-DSA-44', kid: publicJwk.kid, typ: 'at+jwt',
+  })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({
+    iss: issuer,
+    aud: audience,
+    sub: `service:${clientId}`,
+    client_id: clientId,
+    azp: clientId,
+    iat: now,
+    exp: now + 300,
+  })).toString('base64url');
+  const signature = sign(null, Buffer.from(`${header}.${payload}`, 'ascii'), privateKey).toString('base64url');
+
+  const token = `${header}.${payload}.${signature}`;
+  assert.equal(await authenticator.authorize(token), true);
+  assert.equal(await authenticator.authorize(`${header}.${payload}.${signature.slice(0, -2)}AA`), false);
+});
 
 test('accepts only a signed short-lived token from an allowlisted backend client', async (t) => {
   const { publicKey, privateKey } = await generateKeyPair('ES384');
