@@ -3,7 +3,12 @@
   "version": "0.2.32",
   "private": true,
   "description": "Product-neutral terminology policy and candidate API",
+  "author": "Connecting Solution & Applications Ltd. (ConnectHealth.info)",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Global-DataCare/terminology-api-node-ts.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"
