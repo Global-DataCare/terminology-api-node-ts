@@ -1,0 +1,98 @@
+// Flow contract: a subscribed BFF presents a short-lived backend access token whose trusted issuer key, audience and client identity are verified before terminology data is returned.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import test from 'node:test';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import {
+  createTerminologyBearerAuthenticator,
+  parseTrustedOidcProviders,
+} from '../dist/oidc-bearer-auth.js';
+import { createTerminologyServer } from '../dist/http-api.js';
+
+const issuer = 'https://identity.example';
+const audience = 'https://terminology.example';
+const jwksUri = 'https://identity.example/.well-known/jwks.json';
+const clientId = 'portal-bff';
+
+test('accepts only a signed short-lived token from an allowlisted backend client', async (t) => {
+  const { publicKey, privateKey } = await generateKeyPair('ES384');
+  const publicJwk = await exportJWK(publicKey);
+  publicJwk.kid = 'issuer-key-1';
+  publicJwk.alg = 'ES384';
+  publicJwk.use = 'sig';
+  let jwksRequests = 0;
+  const authenticator = createTerminologyBearerAuthenticator({
+    trustedOidcProviders: [{
+      issuer,
+      audience,
+      jwksUri,
+      clientIds: [clientId],
+      algorithms: ['ES384'],
+    }],
+    fetchImplementation: async (input) => {
+      assert.equal(String(input), jwksUri);
+      jwksRequests += 1;
+      return Response.json({ keys: [publicJwk] });
+    },
+  });
+  const server = createTerminologyServer({
+    bearerAuthenticator: authenticator,
+    candidateService: {
+      search: async (input) => ({ jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: input.language } }),
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  const endpoint = `http://127.0.0.1:${address.port}/v1/terminology/capabilities?sector=health-care`;
+
+  const issue = async (overrides: Record<string, unknown> = {}) => {
+    const now = Math.floor(Date.now() / 1000);
+    return new SignJWT({ client_id: clientId, azp: clientId, ...overrides })
+      .setProtectedHeader({ alg: 'ES384', kid: publicJwk.kid, typ: 'at+jwt' })
+      .setIssuer(issuer)
+      .setAudience(audience)
+      .setSubject(`service:${clientId}`)
+      .setIssuedAt(now)
+      .setExpirationTime(now + 300)
+      .sign(privateKey);
+  };
+  const request = (token: string) => fetch(endpoint, { headers: { authorization: `Bearer ${token}` } });
+
+  assert.equal((await request(await issue())).status, 200);
+  assert.equal((await request(await issue())).status, 200);
+  assert.equal(jwksRequests, 1, 'the verified JWKS is reused inside its bounded cache window');
+  assert.equal((await request(await issue({ client_id: 'untrusted-bff', azp: 'untrusted-bff' }))).status, 401);
+
+  const now = Math.floor(Date.now() / 1000);
+  const longLived = await new SignJWT({ client_id: clientId, azp: clientId })
+    .setProtectedHeader({ alg: 'ES384', kid: publicJwk.kid, typ: 'at+jwt' })
+    .setIssuer(issuer)
+    .setAudience(audience)
+    .setIssuedAt(now)
+    .setExpirationTime(now + 3_600)
+    .sign(privateKey);
+  assert.equal((await request(longLived)).status, 401);
+});
+
+test('parses an explicit issuer, audience, JWKS and backend-client allowlist', () => {
+  assert.deepEqual(parseTrustedOidcProviders(JSON.stringify([{
+    iss: issuer,
+    aud: audience,
+    jwksUri,
+    clientIds: [clientId],
+    algorithms: ['ES384'],
+  }])), [{
+    issuer,
+    audience,
+    jwksUri,
+    clientIds: [clientId],
+    algorithms: ['ES384'],
+  }]);
+  assert.throws(
+    () => parseTrustedOidcProviders(JSON.stringify([{ iss: issuer, aud: audience, jwksUri, clientIds: [] }])),
+    /clientIds/,
+  );
+});

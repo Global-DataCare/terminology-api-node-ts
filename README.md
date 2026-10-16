@@ -3,8 +3,17 @@
 Small product-neutral terminology policy API. It uses hosted NLM UMLS for
 unconstrained candidate discovery and a private FHIR terminology server for
 versioned ValueSet expansion and validation. Portals call it through their
-authenticated BFF; browsers never receive upstream credentials or the service
-bearer token.
+authenticated BFF; browsers never receive upstream credentials or backend
+bearer tokens.
+
+Production authentication accepts short-lived OIDC backend access tokens from
+the explicit `TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON` allowlist. Every provider
+declares its exact `iss`, terminology `aud`, HTTPS `jwksUri`, allowed backend
+`clientIds` and optional signing `algorithms`. Tokens must be `at+jwt`, carry
+matching `client_id` and `azp`, and expire within five minutes. The legacy
+`TERMINOLOGY_SERVICE_TOKEN` remains a static compatibility credential; when
+both modes are configured, either valid credential is accepted during
+migration. Production refuses to start when neither mode is configured.
 
 NLM states that UMLS itself has no licensing charge, usage fee or royalty.
 Self-hosting a downloaded release is therefore a future latency, resilience,
@@ -218,7 +227,7 @@ Node 24.15.0 is the validated runtime.
 ```sh
 npm ci
 npm run check
-UMLS_API_KEY=... TERMINOLOGY_SERVICE_TOKEN=... npm start
+UMLS_API_KEY=... TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON='[...]' npm start
 ```
 
 ### Local SNOMED IPS service

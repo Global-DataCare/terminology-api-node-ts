@@ -1,4 +1,3 @@
-import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type {
   CandidateSearchInput,
@@ -15,6 +14,7 @@ import type {
 import { atcVetImmunologicalCodePrefixes } from './atcvet-species.js';
 import { terminologyCapabilities } from './terminology-capabilities.js';
 import type { TerminologySnapshotDistribution } from './snapshot-distribution.js';
+import { createTerminologyBearerAuthenticator, type TerminologyBearerAuthenticator } from './oidc-bearer-auth.js';
 
 type CandidateServiceLike = Readonly<{
   search(input: CandidateSearchInput): Promise<TerminologyCandidateDocument>;
@@ -25,16 +25,19 @@ type CandidateServiceLike = Readonly<{
 type ApiOptions = Readonly<{
   candidateService: CandidateServiceLike;
   serviceToken?: string;
+  bearerAuthenticator?: TerminologyBearerAuthenticator;
   reviewedMappings?: ReviewedMappingStore;
   snapshotDistribution?: TerminologySnapshotDistribution;
 }>;
 
-function authorized(request: IncomingMessage, serviceToken: string | undefined): boolean {
-  if (!serviceToken) return true;
+async function authorized(
+  request: IncomingMessage,
+  bearerAuthenticator: TerminologyBearerAuthenticator | undefined,
+): Promise<boolean> {
+  if (!bearerAuthenticator) return true;
   const supplied = request.headers.authorization?.replace(/^Bearer\s+/i, '') ?? '';
-  const expectedBuffer = Buffer.from(serviceToken);
-  const suppliedBuffer = Buffer.from(supplied);
-  return expectedBuffer.length === suppliedBuffer.length && timingSafeEqual(expectedBuffer, suppliedBuffer);
+  if (!supplied) return false;
+  return bearerAuthenticator.authorize(supplied);
 }
 
 function send(response: ServerResponse, status: number, document: unknown): void {
@@ -316,6 +319,8 @@ function isQueryError(error: unknown): error is Error {
 
 /** Creates the framework-neutral HTTP boundary used by portals through their BFF. */
 export function createTerminologyServer(options: ApiOptions) {
+  const bearerAuthenticator = options.bearerAuthenticator
+    ?? (options.serviceToken ? createTerminologyBearerAuthenticator({ serviceToken: options.serviceToken }) : undefined);
   return createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://terminology.local');
     if (request.method === 'GET' && url.pathname === '/health') {
@@ -335,7 +340,7 @@ export function createTerminologyServer(options: ApiOptions) {
       send(response, 404, errorDocument('404', 'not_found', 'Route not found'));
       return;
     }
-    if (!authorized(request, options.serviceToken)) {
+    if (!await authorized(request, bearerAuthenticator)) {
       send(response, 401, errorDocument('401', 'unauthorized', 'A valid service bearer token is required'));
       return;
     }
