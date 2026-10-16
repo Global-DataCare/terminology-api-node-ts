@@ -10,11 +10,15 @@ import { parseSnomedEditionVersions } from './snomed-edition-config.js';
 import { NcbiTaxonomyClient } from './ncbi-taxonomy-client.js';
 import { buildTerminologySnapshotDistribution } from './snapshot-distribution.js';
 import { AtcVetSpeciesCandidateSource } from './atcvet-species-candidate-source.js';
+import { createTerminologyBearerAuthenticator, parseTrustedOidcProviders } from './oidc-bearer-auth.js';
 
 const apiKey = process.env.UMLS_API_KEY?.trim();
 if (!apiKey) throw new Error('UMLS_API_KEY is required');
-if (process.env.NODE_ENV === 'production' && !process.env.TERMINOLOGY_SERVICE_TOKEN?.trim()) {
-  throw new Error('TERMINOLOGY_SERVICE_TOKEN is required in production');
+const trustedOidcProviders = parseTrustedOidcProviders(process.env.TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON);
+if (process.env.NODE_ENV === 'production'
+  && !process.env.TERMINOLOGY_SERVICE_TOKEN?.trim()
+  && !trustedOidcProviders.length) {
+  throw new Error('TERMINOLOGY_SERVICE_TOKEN or TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON is required in production');
 }
 const catalogDirectory = process.env.TERMINOLOGY_CATALOG_DIR?.trim() ?? './catalogs';
 const catalogs = await loadCatalogDirectory(catalogDirectory);
@@ -70,8 +74,15 @@ const server = createTerminologyServer({
   candidateService: new CandidateService(candidateSource, catalogs, snomedValueSets, ncbiTaxonomy),
   ...(snapshotDistribution ? { snapshotDistribution } : {}),
   ...(reviewedMappings ? { reviewedMappings } : {}),
-  ...(process.env.TERMINOLOGY_SERVICE_TOKEN
-    ? { serviceToken: process.env.TERMINOLOGY_SERVICE_TOKEN }
+  ...((process.env.TERMINOLOGY_SERVICE_TOKEN?.trim() || trustedOidcProviders.length)
+    ? {
+        bearerAuthenticator: createTerminologyBearerAuthenticator({
+          ...(process.env.TERMINOLOGY_SERVICE_TOKEN?.trim()
+            ? { serviceToken: process.env.TERMINOLOGY_SERVICE_TOKEN.trim() }
+            : {}),
+          trustedOidcProviders,
+        }),
+      }
     : {}),
 });
 const port = Number(process.env.PORT ?? 8080);

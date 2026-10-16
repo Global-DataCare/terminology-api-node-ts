@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Release `0.2.33` adding short-lived backend OIDC access-token validation
+  against explicit issuer, audience, JWKS, algorithm and client-ID allowlists,
+  while retaining the static service bearer during migration.
+
 - Release `0.2.26` preferring each official translated LOINC `SHORTNAME` for
   user-facing candidates, with linguistic display, long common name and formal
   name as ordered fallbacks. Exclude Alpha `ConsumerName` from clinical flows.
