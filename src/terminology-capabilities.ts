@@ -31,6 +31,15 @@ export const VeterinaryTerminologyFields = Object.freeze({
 /** Cross-sector non-FHIR fields whose codes are displayed through terminology. */
 export const CrossSectorTerminologyFields = Object.freeze({
   AnimalSpecies: 'org.schema.Organization.member.additionalType',
+  QualificationCredentialCategory: 'org.schema.EducationalOccupationalCredential.credentialCategory',
+} as const);
+
+export const EducationTerminologySourceScopes = Object.freeze({
+  SyntheticDemo: 'SYNTHETIC_EDUCATION_DEMO',
+} as const);
+
+export const EducationTerminologySystems = Object.freeze({
+  SyntheticQualification: 'urn:antifraud:terminology:synthetic:education-qualification',
 } as const);
 
 type FlatClaimProjection = Readonly<{ code: string; text?: string; display?: string }>;
@@ -114,12 +123,12 @@ export type TerminologyCapabilityResource = Readonly<{
     sector: string;
     jurisdiction: string;
     fhirVersion: 'R4';
-    resourceType: VeterinaryTerminologyUseCase | 'Organization';
+    resourceType: VeterinaryTerminologyUseCase | 'Organization' | 'EducationalOccupationalCredential';
     elementPath: string;
     flatClaims?: FlatClaimProjection;
-    defaultSource: TerminologySourceScope;
+    defaultSource: string;
     sources: readonly Readonly<{
-      id: TerminologySourceScope;
+      id: string;
       system: string;
       availability: 'hosted' | 'catalog' | 'terminology-server';
       globallyUsable: boolean;
@@ -146,10 +155,37 @@ export function terminologyCapabilities(input: Readonly<{
   if (fhirVersion !== 'R4') throw new Error('unsupported_fhir_version');
   const animalSector = sector.startsWith('animal-');
   const humanSector = sector.startsWith('health-');
-  if (!animalSector && !humanSector) throw new Error('unsupported_terminology_sector');
+  const educationSector = sector === 'education' || sector === 'antifraud-tech';
+  if (!animalSector && !humanSector && !educationSector) throw new Error('unsupported_terminology_sector');
   const jurisdiction = (input.jurisdiction ?? '').trim().toUpperCase();
   const country = jurisdiction.split('-')[0] ?? '';
   if (country && !/^[A-Z]{2}$/.test(country)) throw new Error('invalid_terminology_jurisdiction');
+
+  if (educationSector) {
+    const claim = CrossSectorTerminologyFields.QualificationCredentialCategory;
+    if (input.resourceType && input.resourceType !== 'EducationalOccupationalCredential') return Object.freeze([]);
+    if (input.field && input.field !== claim) return Object.freeze([]);
+    if (input.claim && input.claim !== claim) return Object.freeze([]);
+    return Object.freeze([{
+      type: 'terminology-capability' as const,
+      id: claim,
+      attributes: {
+        sector,
+        jurisdiction,
+        fhirVersion: 'R4' as const,
+        resourceType: 'EducationalOccupationalCredential' as const,
+        elementPath: claim,
+        flatClaims: {code: claim},
+        defaultSource: EducationTerminologySourceScopes.SyntheticDemo,
+        sources: [{
+          id: EducationTerminologySourceScopes.SyntheticDemo,
+          system: EducationTerminologySystems.SyntheticQualification,
+          availability: 'catalog' as const,
+          globallyUsable: false,
+        }],
+      },
+    }]);
+  }
 
   const clinicalCapabilities = FIELD_PROFILES
     .filter((profile) => animalSector || !profile.animalOnly)

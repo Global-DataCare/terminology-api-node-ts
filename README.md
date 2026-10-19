@@ -6,6 +6,14 @@ versioned ValueSet expansion and validation. Portals call it through their
 authenticated BFF; browsers never receive upstream credentials or backend
 bearer tokens.
 
+The disposable Antifraud Beta profile is catalog-only and sets
+`TERMINOLOGY_UPSTREAM_UMLS_ENABLED=false`. Its packaged English and Spanish
+qualification catalog is synthetic, versioned, non-authoritative and bound to
+`org.schema.EducationalOccupationalCredential.credentialCategory`. It proves
+language-stable code selection without claiming to be an official ISCED,
+ISCED-F, EQF, ESCO or ISCO release. Production and other upstream-backed
+profiles keep UMLS enabled and must supply a real credential.
+
 Production authentication accepts short-lived OIDC backend access tokens from
 the explicit `TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON` allowlist. Every provider
 declares its exact `iss`, terminology `aud`, HTTPS `jwksUri`, allowed backend

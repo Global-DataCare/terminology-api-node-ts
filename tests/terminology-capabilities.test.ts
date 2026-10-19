@@ -8,6 +8,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  CrossSectorTerminologyFields,
+  EducationTerminologySourceScopes,
+  EducationTerminologySystems,
   terminologyCapabilities,
   VeterinaryTerminologyFields,
 } from '../dist/terminology-capabilities.js';
@@ -149,3 +152,26 @@ test('publishes official Immunization SearchParameter claims and keeps FHIR path
     display: 'Immunization.target-disease-display',
   })
 })
+
+test('binds Demo education qualification selection to one canonical Schema.org claim', () => {
+  for (const sector of ['education', 'antifraud-tech']) {
+    const capability = terminologyCapabilities({
+      sector,
+      jurisdiction: 'ES',
+      claim: CrossSectorTerminologyFields.QualificationCredentialCategory,
+    })[0];
+
+    assert(capability);
+    assert.equal(capability.attributes.resourceType, 'EducationalOccupationalCredential');
+    assert.equal(capability.attributes.defaultSource, EducationTerminologySourceScopes.SyntheticDemo);
+    assert.deepEqual(capability.attributes.sources, [{
+      id: EducationTerminologySourceScopes.SyntheticDemo,
+      system: EducationTerminologySystems.SyntheticQualification,
+      availability: 'catalog',
+      globallyUsable: false,
+    }]);
+    assert.deepEqual(capability.attributes.flatClaims, {
+      code: 'org.schema.EducationalOccupationalCredential.credentialCategory',
+    });
+  }
+});
