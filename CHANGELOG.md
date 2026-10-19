@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Pin the released Schema.org flat-claim terminology contracts used by the
+  Antifraud Beta catalog before constructing its immutable service image.
+
 - Add the product-neutral education qualification capability for `education`
   and `antifraud-tech`, plus one reviewed bilingual, versioned, explicitly
   non-authoritative Demo catalog. Container runtimes can now disable the UMLS
