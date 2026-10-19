@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preserve the pinned catalog version on text-search candidates so BFFs can
+  persist and later localize the same qualification code without losing its
+  release identity.
+
 - Derive any governed Schema.org resource type from its canonical
   `org.schema.<Type>.*` flat claim at the HTTP boundary, including education
   qualifications rather than only organizations.

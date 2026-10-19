@@ -57,6 +57,30 @@ test('searches an imported reviewed language label without changing code identit
   }]);
 });
 
+test('preserves the pinned catalog version on every qualification candidate', async () => {
+  const source = new CatalogCandidateSource([{
+    language: 'en',
+    meta: { versionId: 'demo-2026-10' },
+    data: [{
+      id: 'urn:antifraud:terminology:synthetic:education-qualification',
+      attributes: { 'synthetic-bachelor-001': 'Bachelor-level synthetic qualification' },
+      meta: { source: 'SYNTHETIC_EDUCATION_DEMO', license: 'Apache-2.0 synthetic test fixture' },
+    }],
+  }]);
+
+  assert.deepEqual(await source.search({
+    text: 'synthetic qualification', language: 'en',
+    sources: ['SYNTHETIC_EDUCATION_DEMO'], limit: 10,
+  }), [{
+    source: 'SYNTHETIC_EDUCATION_DEMO',
+    system: 'urn:antifraud:terminology:synthetic:education-qualification',
+    code: 'synthetic-bachelor-001',
+    display: 'Bachelor-level synthetic qualification',
+    language: 'en',
+    terminologyVersion: 'demo-2026-10',
+  }]);
+});
+
 test('does not mix official regional linguistic variants for an explicit BCP 47 request', async () => {
   const source = new CatalogCandidateSource([{
     language: 'es-ES',
