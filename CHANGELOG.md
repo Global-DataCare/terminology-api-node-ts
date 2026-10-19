@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Derive any governed Schema.org resource type from its canonical
+  `org.schema.<Type>.*` flat claim at the HTTP boundary, including education
+  qualifications rather than only organizations.
+
 - Pin the released Schema.org flat-claim terminology contracts used by the
   Antifraud Beta catalog before constructing its immutable service image.
 
