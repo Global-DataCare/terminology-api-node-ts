@@ -1,6 +1,8 @@
 node_modules
 dist
-catalogs
+catalogs/*
+!catalogs/antifraud-demo/
+!catalogs/antifraud-demo/*.json
 .git
 .env
 *.log

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add the product-neutral education qualification capability for `education`
+  and `antifraud-tech`, plus one reviewed bilingual, versioned, explicitly
+  non-authoritative Demo catalog. Container runtimes can now disable the UMLS
+  upstream explicitly instead of fabricating an API credential for a
+  catalog-only deployment.
+
 - Release `0.2.34` accepting RFC 9964 `ML-DSA-44`, `ML-DSA-65` and
   `ML-DSA-87` signatures for short-lived backend OIDC access tokens while
   retaining explicitly allowlisted classical algorithms for existing clients.

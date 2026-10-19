@@ -11,9 +11,9 @@ import { NcbiTaxonomyClient } from './ncbi-taxonomy-client.js';
 import { buildTerminologySnapshotDistribution } from './snapshot-distribution.js';
 import { AtcVetSpeciesCandidateSource } from './atcvet-species-candidate-source.js';
 import { createTerminologyBearerAuthenticator, parseTrustedOidcProviders } from './oidc-bearer-auth.js';
+import { parseTerminologyRuntimeConfig } from './runtime-config.js';
 
-const apiKey = process.env.UMLS_API_KEY?.trim();
-if (!apiKey) throw new Error('UMLS_API_KEY is required');
+const runtimeConfig = parseTerminologyRuntimeConfig(process.env);
 const trustedOidcProviders = parseTrustedOidcProviders(process.env.TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON);
 if (process.env.NODE_ENV === 'production'
   && !process.env.TERMINOLOGY_SERVICE_TOKEN?.trim()
@@ -35,14 +35,13 @@ const snapshotDistribution = snapshotProfile ? buildTerminologySnapshotDistribut
   generatedAt: new Date().toISOString(),
   downloadUrl: new URL('/v1/terminology/snapshot', snapshotPublicBaseUrl).toString(),
 }) : undefined;
-const source = new UmlsClient({
-  apiKey,
-  ...(process.env.UMLS_BASE_URL ? { baseUrl: process.env.UMLS_BASE_URL } : {}),
-});
 const candidateSource = new CompositeCandidateSource([
   new AtcVetSpeciesCandidateSource(),
   new CatalogCandidateSource(catalogs),
-  source,
+  ...(runtimeConfig.umlsEnabled ? [new UmlsClient({
+    apiKey: runtimeConfig.umlsApiKey!,
+    ...(process.env.UMLS_BASE_URL ? { baseUrl: process.env.UMLS_BASE_URL } : {}),
+  })] : []),
 ]);
 const snomedFhirBaseUrl = process.env.SNOMED_FHIR_BASE_URL?.trim();
 const snomedValueSets = snomedFhirBaseUrl

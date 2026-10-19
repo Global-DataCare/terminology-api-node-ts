@@ -1,0 +1,30 @@
+{
+  "id": "urn:antifraud:catalog:synthetic:education-qualification",
+  "language": "es",
+  "version": "demo-2026-10",
+  "meta": {
+    "versionId": "demo-2026-10",
+    "environment": "demo",
+    "authoritative": false,
+    "lifecycleStatus": "active"
+  },
+  "data": [
+    {
+      "type": "terminology-system",
+      "id": "urn:antifraud:terminology:synthetic:education-qualification",
+      "language": "es",
+      "attributes": {
+        "synthetic-bachelor-001": "Cualificación sintética de nivel de grado"
+      },
+      "meta": {
+        "source": "SYNTHETIC_EDUCATION_DEMO",
+        "versionId": "demo-2026-10",
+        "license": "Apache-2.0 synthetic test fixture",
+        "provenance": "reviewed Antifraud Beta Demo fixture",
+        "flatClaims": [
+          "org.schema.EducationalOccupationalCredential.credentialCategory"
+        ]
+      }
+    }
+  ]
+}
