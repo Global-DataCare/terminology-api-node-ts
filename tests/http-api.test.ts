@@ -280,6 +280,38 @@ test('publishes field capabilities and rejects a source outside the jurisdiction
   assert.deepEqual(searchInput?.systems, ['http://snomed.info/sct']);
 });
 
+test('derives a Schema.org qualification resource type from its canonical flat claim', async (t) => {
+  let searchInput: Record<string, unknown> | undefined;
+  const server = createTerminologyServer({
+    serviceToken: 'portal-secret',
+    candidateService: {
+      search: async (input) => {
+        searchInput = input as Record<string, unknown>;
+        return { jsonapi: { version: '1.1' }, data: [], meta: { count: 0, language: input.language } };
+      },
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  const query = new URLSearchParams({
+    text: 'synthetic qualification',
+    language: 'en',
+    sector: 'antifraud-tech',
+    jurisdiction: 'ES',
+    claim: CrossSectorTerminologyFields.QualificationCredentialCategory,
+  });
+
+  const response = await fetch(`http://127.0.0.1:${address.port}/v1/terminology/candidates?${query}`, {
+    headers: { authorization: 'Bearer portal-secret' },
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(searchInput?.sources, ['SYNTHETIC_EDUCATION_DEMO']);
+});
+
 test('searches every available source when the caller does not narrow the source list', async (t) => {
   let searchInput: Record<string, unknown> | undefined;
   const server = createTerminologyServer({

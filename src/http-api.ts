@@ -140,7 +140,7 @@ function parseCapabilityInput(url: URL, requireField: boolean) {
   const jurisdiction = (url.searchParams.get('jurisdiction') ?? '').trim();
   const claim = (url.searchParams.get('claim') ?? '').trim();
   const claimSeparator = claim.indexOf('.');
-  const schemaOrgClaim = claim.startsWith('org.schema.Organization.');
+  const schemaOrgResourceType = claim.match(/^org\.schema\.([A-Z][A-Za-z0-9]*)\./)?.[1];
   if (claim && (claimSeparator < 1 || !(
     /^[A-Z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9.:-]*$/.test(claim)
     || /^org\.schema\.[A-Z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9-]*)+$/.test(claim)
@@ -148,7 +148,7 @@ function parseCapabilityInput(url: URL, requireField: boolean) {
     throw new Error('claim must be a canonical resource-qualified flat claim');
   }
   const resourceType = (url.searchParams.get('resourceType')
-    ?? (schemaOrgClaim ? 'Organization' : claim ? claim.slice(0, claimSeparator) : '')).trim();
+    ?? (schemaOrgResourceType ?? (claim ? claim.slice(0, claimSeparator) : ''))).trim();
   const field = (url.searchParams.get('field') ?? '').trim();
   if (!sector) throw new Error('sector is required');
   if (requireField && !resourceType) throw new Error('resourceType is required');
