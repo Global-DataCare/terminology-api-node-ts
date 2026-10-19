@@ -57,6 +57,9 @@ export class CatalogCandidateSource implements CandidateSource {
         const lifecycleStatus = resource.meta?.lifecycleStatus ?? catalog.meta?.lifecycleStatus;
         if (lifecycleStatus === 'inactive') continue;
         const source = typeof resource.meta?.source === 'string' ? resource.meta.source : '';
+        const terminologyVersion = typeof resource.meta?.versionId === 'string'
+          ? resource.meta.versionId
+          : typeof catalog.meta?.versionId === 'string' ? catalog.meta.versionId : '';
         const language = resource.language ?? catalog.language ?? '';
         const localeRank = languageRank(input.language, language);
         if (!source || localeRank === undefined) continue;
@@ -73,6 +76,7 @@ export class CatalogCandidateSource implements CandidateSource {
             code,
             display,
             language: language.toLowerCase().split('-')[0]!,
+            ...(terminologyVersion ? { terminologyVersion } : {}),
             rank: index === 0 ? 0 : index > 0 ? 1 : 2,
             languageRank: localeRank,
           });
