@@ -22,6 +22,8 @@ test('declares a numeric non-root identity for the terminology container', async
   assert.match(deployment, /TERMINOLOGY_SNAPSHOT_RELEASE/);
   assert.match(deployment, /name:\s*terminology-api-snapshot-profile/);
   assert.match(deployment, /TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON/);
+  assert.match(deployment, /TERMINOLOGY_STATIC_SERVICE_TOKENS_JSON/);
+  assert.match(deployment, /static-service-tokens-json/);
   assert.match(deployment, /name:\s*terminology-api-auth/);
   assert.match(deployment, /trusted-oidc-providers-json/);
 });

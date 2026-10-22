@@ -10,15 +10,21 @@ import { parseSnomedEditionVersions } from './snomed-edition-config.js';
 import { NcbiTaxonomyClient } from './ncbi-taxonomy-client.js';
 import { buildTerminologySnapshotDistribution } from './snapshot-distribution.js';
 import { AtcVetSpeciesCandidateSource } from './atcvet-species-candidate-source.js';
-import { createTerminologyBearerAuthenticator, parseTrustedOidcProviders } from './oidc-bearer-auth.js';
+import {
+  createTerminologyBearerAuthenticator,
+  parseStaticServiceTokens,
+  parseTrustedOidcProviders,
+} from './oidc-bearer-auth.js';
 import { parseTerminologyRuntimeConfig } from './runtime-config.js';
 
 const runtimeConfig = parseTerminologyRuntimeConfig(process.env);
 const trustedOidcProviders = parseTrustedOidcProviders(process.env.TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON);
+const staticServiceTokens = parseStaticServiceTokens(process.env.TERMINOLOGY_STATIC_SERVICE_TOKENS_JSON);
 if (process.env.NODE_ENV === 'production'
   && !process.env.TERMINOLOGY_SERVICE_TOKEN?.trim()
+  && !staticServiceTokens.length
   && !trustedOidcProviders.length) {
-  throw new Error('TERMINOLOGY_SERVICE_TOKEN or TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON is required in production');
+  throw new Error('a static service token or TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON is required in production');
 }
 const catalogDirectory = process.env.TERMINOLOGY_CATALOG_DIR?.trim() ?? './catalogs';
 const catalogs = await loadCatalogDirectory(catalogDirectory);
@@ -73,12 +79,13 @@ const server = createTerminologyServer({
   candidateService: new CandidateService(candidateSource, catalogs, snomedValueSets, ncbiTaxonomy),
   ...(snapshotDistribution ? { snapshotDistribution } : {}),
   ...(reviewedMappings ? { reviewedMappings } : {}),
-  ...((process.env.TERMINOLOGY_SERVICE_TOKEN?.trim() || trustedOidcProviders.length)
+  ...((process.env.TERMINOLOGY_SERVICE_TOKEN?.trim() || staticServiceTokens.length || trustedOidcProviders.length)
     ? {
         bearerAuthenticator: createTerminologyBearerAuthenticator({
           ...(process.env.TERMINOLOGY_SERVICE_TOKEN?.trim()
             ? { serviceToken: process.env.TERMINOLOGY_SERVICE_TOKEN.trim() }
             : {}),
+          staticServiceTokens,
           trustedOidcProviders,
         }),
       }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Release `0.2.35` accepting Secret-backed, independently revocable static service tokens for
+  staging integrators while retaining the legacy compatibility token and
+  trusted OIDC providers.
+
 - Preserve the pinned catalog version on text-search candidates so BFFs can
   persist and later localize the same qualification code without losing its
   release identity.

@@ -19,9 +19,13 @@ the explicit `TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON` allowlist. Every provider
 declares its exact `iss`, terminology `aud`, HTTPS `jwksUri`, allowed backend
 `clientIds` and optional signing `algorithms`. Tokens must be `at+jwt`, carry
 matching `client_id` and `azp`, and expire within five minutes. The legacy
-`TERMINOLOGY_SERVICE_TOKEN` remains a static compatibility credential; when
-both modes are configured, either valid credential is accepted during
-migration. Production refuses to start when neither mode is configured.
+`TERMINOLOGY_SERVICE_TOKEN` remains a static compatibility credential.
+`TERMINOLOGY_STATIC_SERVICE_TOKENS_JSON` can hold a Secret-backed JSON object
+whose lowercase keys identify independently revocable staging consumers and
+whose values are random tokens of at least 32 characters. When multiple modes
+are configured, any valid credential is accepted during migration. Never put
+the JSON or its token values in Git. Production refuses to start when no
+authentication mode is configured.
 
 NLM states that UMLS itself has no licensing charge, usage fee or royalty.
 Self-hosting a downloaded release is therefore a future latency, resilience,

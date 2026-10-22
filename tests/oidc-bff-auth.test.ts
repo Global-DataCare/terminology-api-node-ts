@@ -6,6 +6,7 @@ import test from 'node:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import {
   createTerminologyBearerAuthenticator,
+  parseStaticServiceTokens,
   parseTrustedOidcProviders,
 } from '../dist/oidc-bearer-auth.js';
 import { createTerminologyServer } from '../dist/http-api.js';
@@ -14,6 +15,22 @@ const issuer = 'https://identity.example';
 const audience = 'https://terminology.example';
 const jwksUri = 'https://identity.example/.well-known/jwks.json';
 const clientId = 'portal-bff';
+
+test('accepts independently revocable static service tokens without weakening unknown-token rejection', async () => {
+  const staticServiceTokens = parseStaticServiceTokens(JSON.stringify({
+    accuro: 'accuro-development-token-with-at-least-32-characters',
+    'existing-consumer': 'existing-consumer-token-with-at-least-32-characters',
+  }));
+  const authenticator = createTerminologyBearerAuthenticator({ staticServiceTokens });
+
+  assert.equal(await authenticator.authorize('accuro-development-token-with-at-least-32-characters'), true);
+  assert.equal(await authenticator.authorize('existing-consumer-token-with-at-least-32-characters'), true);
+  assert.equal(await authenticator.authorize('unknown-development-token-with-at-least-32-characters'), false);
+  assert.throws(
+    () => parseStaticServiceTokens(JSON.stringify({ accuro: 'too-short' })),
+    /at least 32 characters/,
+  );
+});
 
 test('accepts an RFC 9964 ML-DSA-44 backend access token from an allowlisted client', async () => {
   const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-44');

@@ -14,6 +14,11 @@ export type TrustedOidcProvider = Readonly<{
   algorithms: readonly string[];
 }>;
 
+export type StaticServiceToken = Readonly<{
+  id: string;
+  token: string;
+}>;
+
 export interface TerminologyBearerAuthenticator {
   authorize(token: string): Promise<boolean>;
 }
@@ -51,12 +56,42 @@ export function parseTrustedOidcProviders(value: string | undefined): TrustedOid
   });
 }
 
+export function parseStaticServiceTokens(value: string | undefined): StaticServiceToken[] {
+  if (!value?.trim()) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new Error('TERMINOLOGY_STATIC_SERVICE_TOKENS_JSON must be valid JSON');
+  }
+  const entries = record(parsed);
+  if (!Object.keys(entries).length || Array.isArray(parsed)) {
+    throw new Error('TERMINOLOGY_STATIC_SERVICE_TOKENS_JSON must be a non-empty object');
+  }
+  const tokens = new Set<string>();
+  return Object.entries(entries).map(([id, rawToken]) => {
+    if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(id)) {
+      throw new Error('static service token ids must use lowercase letters, digits and hyphens');
+    }
+    const token = requiredString(rawToken, `static service token ${id}`);
+    if (token.length < 32) throw new Error(`static service token ${id} must contain at least 32 characters`);
+    if (tokens.has(token)) throw new Error('static service tokens must be unique');
+    tokens.add(token);
+    return { id, token };
+  });
+}
+
 export function createTerminologyBearerAuthenticator(options: Readonly<{
   serviceToken?: string;
+  staticServiceTokens?: readonly StaticServiceToken[];
   trustedOidcProviders?: readonly TrustedOidcProvider[];
   fetchImplementation?: typeof fetch;
 }>): TerminologyBearerAuthenticator {
   const serviceToken = clean(options.serviceToken);
+  const staticServiceTokens = [
+    ...(serviceToken ? [{ id: 'legacy', token: serviceToken }] : []),
+    ...(options.staticServiceTokens ?? []),
+  ];
   const providers = [...(options.trustedOidcProviders ?? [])];
   const fetchImplementation = options.fetchImplementation ?? fetch;
   const jwksCache = new Map<string, JwksCacheEntry>();
@@ -84,7 +119,11 @@ export function createTerminologyBearerAuthenticator(options: Readonly<{
     async authorize(token: string): Promise<boolean> {
       const supplied = clean(token);
       if (!supplied) return false;
-      if (serviceToken && constantTimeEqual(serviceToken, supplied)) return true;
+      let staticTokenMatches = false;
+      for (const candidate of staticServiceTokens) {
+        staticTokenMatches = constantTimeEqual(candidate.token, supplied) || staticTokenMatches;
+      }
+      if (staticTokenMatches) return true;
       try {
         const unverified = decodeJwt(supplied);
         const provider = providers.find((candidate) => candidate.issuer === unverified.iss);
