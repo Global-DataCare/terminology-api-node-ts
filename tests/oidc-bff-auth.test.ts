@@ -51,6 +51,46 @@ test('accepts an RFC 9964 ML-DSA-44 backend access token from an allowlisted cli
   assert.equal(await authenticator.authorize(`${header}.${payload}.${signature.slice(0, -2)}AA`), false);
 });
 
+test('accepts an ES256 token from the Global DataCare portal BFF through its JWKS', async () => {
+  const globalDataCareIssuer = 'https://globaldatacare.es';
+  const globalDataCareClientId = 'globaldatacare-portal-bff';
+  const globalDataCareJwksUri = 'https://globaldatacare.es/.well-known/jwks.json';
+  const { publicKey, privateKey } = await generateKeyPair('ES256');
+  const publicJwk = await exportJWK(publicKey);
+  publicJwk.kid = 'globaldatacare-es256-key-1';
+  publicJwk.alg = 'ES256';
+  publicJwk.use = 'sig';
+  const [provider] = parseTrustedOidcProviders(JSON.stringify([{
+    iss: globalDataCareIssuer,
+    aud: audience,
+    jwksUri: globalDataCareJwksUri,
+    clientIds: [globalDataCareClientId],
+    algorithms: ['ES256'],
+  }]));
+  assert(provider);
+  const authenticator = createTerminologyBearerAuthenticator({
+    trustedOidcProviders: [provider],
+    fetchImplementation: async (input) => {
+      assert.equal(String(input), globalDataCareJwksUri);
+      return Response.json({ keys: [publicJwk] });
+    },
+  });
+  const now = Math.floor(Date.now() / 1000);
+  const token = await new SignJWT({
+    client_id: globalDataCareClientId,
+    azp: globalDataCareClientId,
+  })
+    .setProtectedHeader({ alg: 'ES256', kid: publicJwk.kid, typ: 'at+jwt' })
+    .setIssuer(globalDataCareIssuer)
+    .setAudience(audience)
+    .setSubject(`service:${globalDataCareClientId}`)
+    .setIssuedAt(now)
+    .setExpirationTime(now + 300)
+    .sign(privateKey);
+
+  assert.equal(await authenticator.authorize(token), true);
+});
+
 test('accepts only a signed short-lived token from an allowlisted backend client', async (t) => {
   const { publicKey, privateKey } = await generateKeyPair('ES384');
   const publicJwk = await exportJWK(publicKey);
