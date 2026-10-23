@@ -1,4 +1,11 @@
-import type { CandidateSearchInput, CandidateSource, TerminologyCandidate } from './contracts.js';
+import type {
+  CandidateSearchInput,
+  CandidateSource,
+  ExactCodeLabels,
+  ExactCodeLabelSource,
+  ExactCodeLookupInput,
+  TerminologyCandidate,
+} from './contracts.js';
 
 const DEFAULT_BASE_URL = 'https://uts-ws.nlm.nih.gov/rest';
 
@@ -16,6 +23,13 @@ type UmlsSearchResult = Readonly<{
   ui?: unknown;
   rootSource?: unknown;
   name?: unknown;
+}>;
+
+export type UmlsSourceMetadata = Readonly<{
+  source: string;
+  language: string;
+  version: string;
+  name: string;
 }>;
 
 const SEARCH_STOP_WORDS = new Set([
@@ -64,15 +78,18 @@ export type UmlsClientOptions = Readonly<{
   baseUrl?: string;
   fetch?: typeof globalThis.fetch;
   systemSources?: Readonly<Record<string, readonly string[]>>;
+  /** Membership filters required before a hosted full edition can serve a bounded source such as GPS. */
+  sourceScopeCodeFilters?: Readonly<Record<string, ReadonlySet<string>>>;
 }>;
 
 /** Server-only adapter for the NLM UMLS REST search endpoint. */
-export class UmlsClient implements CandidateSource {
+export class UmlsClient implements CandidateSource, ExactCodeLabelSource {
   readonly #apiKey: string;
   readonly #baseUrl: URL;
   readonly #fetch: typeof globalThis.fetch;
   readonly #systemSources: Readonly<Record<string, readonly string[]>>;
   readonly #sourceSystems: ReadonlyMap<string, string>;
+  readonly #sourceScopeCodeFilters: Readonly<Record<string, ReadonlySet<string>>>;
 
   public constructor(options: UmlsClientOptions) {
     if (!options.apiKey.trim()) throw new Error('UMLS_API_KEY is required');
@@ -80,6 +97,7 @@ export class UmlsClient implements CandidateSource {
     this.#baseUrl = new URL((options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '') + '/');
     this.#fetch = options.fetch ?? globalThis.fetch;
     this.#systemSources = options.systemSources ?? DEFAULT_SYSTEM_SOURCES;
+    this.#sourceScopeCodeFilters = options.sourceScopeCodeFilters ?? {};
     this.#sourceSystems = new Map(
       Object.entries(this.#systemSources).flatMap(([system, sources]) => (
         sources.map((source) => [source, system] as const)
@@ -118,15 +136,93 @@ export class UmlsClient implements CandidateSource {
       const display = typeof item.name === 'string' ? item.name.trim() : '';
       if (!system || !code || !display || !governedSources.includes(source)
         || !isUsableSourceCode(source, code) || !sharesClinicalTerm(input.text, code, display)) continue;
+      const canonicalSource = this.#canonicalSourceScope(source, input.sources);
+      const membership = this.#sourceScopeCodeFilters[canonicalSource];
+      if (membership && !membership.has(code)) continue;
       candidates.push({
-        source: this.#canonicalSourceScope(source, input.sources),
+        source: canonicalSource,
         system,
         code,
         display,
+        language: source === 'SCTSPA' ? 'es' : 'en',
       });
       if (candidates.length >= limit) break;
     }
     return candidates;
+  }
+
+  /** Resolves labels by immutable source code; it never infers one code from free text. */
+  public async lookup(input: ExactCodeLookupInput): Promise<ExactCodeLabels | undefined> {
+    const requested = this.#governedHostedSources(
+      this.#resolveSources([input.system]), input.sources, input.language,
+    );
+    const english = this.#governedHostedSources(
+      this.#resolveSources([input.system]), input.sources, 'en',
+    );
+    const localSource = requested[0];
+    const englishSource = english[0];
+    if (!localSource && !englishSource) return undefined;
+    const canonicalScope = input.sources?.length === 1 ? input.sources[0]! : undefined;
+    const membership = canonicalScope ? this.#sourceScopeCodeFilters[canonicalScope] : undefined;
+    if (membership && !membership.has(input.code)) return undefined;
+    const [text, display] = await Promise.all([
+      localSource ? this.#lookupSourceCode(localSource, input.code) : undefined,
+      englishSource ? this.#lookupSourceCode(englishSource, input.code) : undefined,
+    ]);
+    if (!text && !display) return undefined;
+    const requestedLanguage = input.language.trim().toLowerCase().split('-')[0] || 'und';
+    return {
+      system: input.system,
+      code: input.code,
+      ...(input.version ? { version: input.version } : {}),
+      ...(text ? { text, textLanguage: localSource === 'SCTSPA' ? 'es' : requestedLanguage } : {}),
+      ...(display ? { display, displayLanguage: 'en' as const } : {}),
+    };
+  }
+
+  /** Returns the installed UMLS source languages and pinned source versions used by deployment admission. */
+  public async sourceMetadata(requiredSources: readonly string[]): Promise<readonly UmlsSourceMetadata[]> {
+    const url = new URL('metadata/current/sources', this.#baseUrl);
+    url.searchParams.set('apiKey', this.#apiKey);
+    const response = await this.#fetch(url, { headers: { accept: 'application/json' } });
+    if (!response.ok) throw new UmlsUpstreamError(response.status);
+    const body = await response.json() as { result?: readonly Readonly<{
+      abbreviation?: unknown;
+      expandedForm?: unknown;
+      preferredName?: unknown;
+      language?: Readonly<{ abbreviation?: unknown; expandedForm?: unknown }>;
+    }>[] };
+    const required = new Set(requiredSources);
+    return (body.result ?? []).flatMap((item) => {
+      const source = typeof item.abbreviation === 'string' ? item.abbreviation : '';
+      const name = typeof item.preferredName === 'string' ? item.preferredName
+        : typeof item.expandedForm === 'string' ? item.expandedForm : '';
+      const language = typeof item.language?.abbreviation === 'string'
+        ? item.language.abbreviation.toLowerCase()
+        : '';
+      const version = name.match(/(?:19|20)\d{2}(?:[_-]?\d{2}(?:[_-]?\d{2})?)?/)?.[0]?.replaceAll('_', '') ?? '';
+      return required.has(source) && name && language && version ? [{ source, language, version, name }] : [];
+    });
+  }
+
+  async #lookupSourceCode(source: string, code: string): Promise<string | undefined> {
+    const url = new URL('search/current', this.#baseUrl);
+    url.searchParams.set('string', code);
+    url.searchParams.set('returnIdType', 'code');
+    url.searchParams.set('inputType', 'sourceUi');
+    url.searchParams.set('searchType', 'exact');
+    url.searchParams.set('includeObsolete', 'false');
+    url.searchParams.set('includeSuppressible', 'false');
+    url.searchParams.set('pageSize', '10');
+    url.searchParams.set('sabs', source);
+    url.searchParams.set('apiKey', this.#apiKey);
+    const response = await this.#fetch(url, { headers: { accept: 'application/json' } });
+    if (!response.ok) throw new UmlsUpstreamError(response.status);
+    const body = await response.json() as { result?: { results?: UmlsSearchResult[] } };
+    const exact = (body.result?.results ?? []).find((item) => (
+      item.rootSource === source && item.ui === code && typeof item.name === 'string' && item.name.trim()
+    ));
+    return typeof exact?.name === 'string' ? exact.name.trim() : undefined;
   }
 
   #resolveSources(systems: readonly string[] | undefined): string[] {
@@ -154,7 +250,12 @@ export class UmlsClient implements CandidateSource {
         const edition = languageCode === 'es' ? 'SCTSPA' : 'SNOMEDCT_US';
         if (availableSources.includes(edition)) resolved.push(edition);
       }
-      // SNOMED_GPS and ATCVET are local catalog scopes, not UMLS SAB names.
+      if (scope === 'SNOMED_GPS' && this.#sourceScopeCodeFilters.SNOMED_GPS) {
+        const languageCode = language.trim().toLowerCase().split('-')[0];
+        const edition = languageCode === 'es' ? 'SCTSPA' : 'SNOMEDCT_US';
+        if (availableSources.includes(edition)) resolved.push(edition);
+      }
+      // ATCVET remains a local catalog scope.
     }
     return [...new Set(resolved)];
   }
@@ -163,6 +264,9 @@ export class UmlsClient implements CandidateSource {
     if (!requestedScopes?.length || requestedScopes.includes(source)) return source;
     if ((source === 'SCTSPA' || source === 'SNOMEDCT_US') && requestedScopes.includes('SNOMED_CT')) {
       return 'SNOMED_CT';
+    }
+    if ((source === 'SCTSPA' || source === 'SNOMEDCT_US') && requestedScopes.includes('SNOMED_GPS')) {
+      return 'SNOMED_GPS';
     }
     return source;
   }

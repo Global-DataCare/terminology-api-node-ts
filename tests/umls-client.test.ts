@@ -126,30 +126,99 @@ test('searches UMLS source codes for the requested canonical systems', async () 
     system: 'http://loinc.org',
     code: '8310-5',
     display: 'Body temperature',
+    language: 'en',
   }]);
 });
 
-test('queries only the licensed veterinary source and never substitutes full SNOMED for GPS', async () => {
+test('uses the matching official SNOMED language edition for GPS only after enforcing GPS membership', async () => {
   const requested: URL[] = [];
   const client = new UmlsClient({
     apiKey: 'top-secret',
+    sourceScopeCodeFilters: {
+      [TerminologySourceScopes.SnomedGps]: new Set(['195967001']),
+    },
     fetch: async (input) => {
       requested.push(new URL(String(input)));
-      return Response.json({ result: { results: [] } });
+      return Response.json({ result: { results: [
+        { rootSource: 'SCTSPA', ui: '195967001', name: 'asma' },
+        { rootSource: 'SCTSPA', ui: '3135009', name: 'otitis externa' },
+      ] } });
     },
   });
 
   assert.deepEqual(await client.search({
-    text: 'allergy', language: 'en', systems: [TerminologySystems.SnomedCt],
+    text: 'asma', language: 'es', systems: [TerminologySystems.SnomedCt],
     sources: [TerminologySourceScopes.SnomedGps],
-  }), []);
-  assert.equal(requested.length, 0);
+  }), [{
+    source: TerminologySourceScopes.SnomedGps,
+    system: TerminologySystems.SnomedCt,
+    code: '195967001',
+    display: 'asma',
+    language: 'es',
+  }]);
+  assert.equal(requested[0]?.searchParams.get('sabs'), 'SCTSPA');
 
   await client.search({
     text: 'allergy', language: 'en', systems: [TerminologySystems.SnomedCt],
     sources: [TerminologySourceScopes.SnomedVeterinary],
   });
-  assert.equal(requested[0]?.searchParams.get('sabs'), TerminologySourceScopes.SnomedVeterinary);
+  assert.equal(requested[1]?.searchParams.get('sabs'), TerminologySourceScopes.SnomedVeterinary);
+});
+
+test('resolves exact local text and canonical English display from governed UMLS editions', async () => {
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    sourceScopeCodeFilters: {
+      [TerminologySourceScopes.SnomedGps]: new Set(['195967001']),
+    },
+    fetch: async (input) => {
+      const url = new URL(String(input));
+      const source = url.searchParams.get('sabs');
+      assert.equal(url.searchParams.get('inputType'), 'sourceUi');
+      assert.equal(url.searchParams.get('searchType'), 'exact');
+      return Response.json({ result: { results: source === 'SCTSPA'
+        ? [{ rootSource: source, ui: '195967001', name: 'asma' }]
+        : [{ rootSource: source, ui: '195967001', name: 'Asthma' }] } });
+    },
+  });
+
+  assert.deepEqual(await client.lookup({
+    system: TerminologySystems.SnomedCt,
+    code: '195967001',
+    language: 'es',
+    sources: [TerminologySourceScopes.SnomedGps],
+  }), {
+    system: TerminologySystems.SnomedCt,
+    code: '195967001',
+    text: 'asma',
+    textLanguage: 'es',
+    display: 'Asthma',
+    displayLanguage: 'en',
+  });
+});
+
+test('reports authoritative UMLS source languages and versions for deployment admission', async () => {
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    fetch: async () => Response.json({ result: [{
+      abbreviation: 'SCTSPA',
+      preferredName: 'SNOMED Clinical Terms, Spanish Language Edition, 2026_02_10',
+      language: { abbreviation: 'SPA', expandedForm: 'Spanish' },
+    }, {
+      abbreviation: 'ICD10',
+      preferredName: 'ICD10, 1998',
+      language: { abbreviation: 'ENG', expandedForm: 'English' },
+    }, {
+      abbreviation: 'UNUSED', preferredName: 'Unused 2026', language: { abbreviation: 'ENG' },
+    }] }),
+  });
+
+  assert.deepEqual(await client.sourceMetadata(['SCTSPA', 'ICD10']), [{
+    source: 'SCTSPA', language: 'spa', version: '20260210',
+    name: 'SNOMED Clinical Terms, Spanish Language Edition, 2026_02_10',
+  }, {
+    source: 'ICD10', language: 'eng', version: '1998', name: 'ICD10, 1998',
+  }]);
 });
 
 test('leaves a local-only ATCvet request to the catalog adapter without failing the composite search', async () => {
@@ -215,6 +284,6 @@ test('omits LOINC parts, answer lists and Metathesaurus helper identifiers', asy
     text: 'Body weight', language: 'en', systems: ['http://loinc.org'], limit: 20,
   }), [{
     source: 'LNC', system: 'http://loinc.org', code: '29463-7',
-    display: 'Body weight:Mass:Pt:^Patient:Qn',
+    display: 'Body weight:Mass:Pt:^Patient:Qn', language: 'en',
   }]);
 });

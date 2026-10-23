@@ -16,6 +16,9 @@ import {
   parseTrustedOidcProviders,
 } from './oidc-bearer-auth.js';
 import { parseTerminologyRuntimeConfig } from './runtime-config.js';
+import { Pool } from 'pg';
+import { PostgresTerminologyStore } from './postgres-terminology-store.js';
+import { PersistingCandidateSource } from './persisting-candidate-source.js';
 
 const runtimeConfig = parseTerminologyRuntimeConfig(process.env);
 const trustedOidcProviders = parseTrustedOidcProviders(process.env.TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON);
@@ -28,6 +31,19 @@ if (process.env.NODE_ENV === 'production'
 }
 const catalogDirectory = process.env.TERMINOLOGY_CATALOG_DIR?.trim() ?? './catalogs';
 const catalogs = await loadCatalogDirectory(catalogDirectory);
+const gpsConceptIds = new Set(catalogs.flatMap((catalog) => catalog.data.flatMap((resource) => {
+  const source = resource.meta?.source ?? catalog.meta?.source;
+  const lifecycle = resource.meta?.lifecycleStatus ?? catalog.meta?.lifecycleStatus;
+  return source === 'SNOMED_GPS' && lifecycle !== 'inactive' ? Object.keys(resource.attributes) : [];
+})));
+const databaseUrl = process.env.TERMINOLOGY_DATABASE_URL?.trim();
+const databasePool = databaseUrl ? new Pool({ connectionString: databaseUrl, max: 10 }) : undefined;
+const postgresStore = databasePool ? new PostgresTerminologyStore(databasePool) : undefined;
+if (postgresStore) {
+  await postgresStore.migrate();
+  const synchronized = await postgresStore.syncCatalogs(catalogs);
+  process.stdout.write(`${JSON.stringify({ event: 'terminology_catalogs_synchronized', ...synchronized })}\n`);
+}
 const snapshotPublicBaseUrl = process.env.TERMINOLOGY_PUBLIC_BASE_URL?.trim();
 const snapshotProfile = snapshotPublicBaseUrl ? {
   sector: requiredSnapshotSetting('TERMINOLOGY_SNAPSHOT_SECTOR'),
@@ -41,13 +57,19 @@ const snapshotDistribution = snapshotProfile ? buildTerminologySnapshotDistribut
   generatedAt: new Date().toISOString(),
   downloadUrl: new URL('/v1/terminology/snapshot', snapshotPublicBaseUrl).toString(),
 }) : undefined;
+const umls = runtimeConfig.umlsEnabled ? new UmlsClient({
+  apiKey: runtimeConfig.umlsApiKey!,
+  ...(process.env.UMLS_BASE_URL ? { baseUrl: process.env.UMLS_BASE_URL } : {}),
+  ...(gpsConceptIds.size ? { sourceScopeCodeFilters: { SNOMED_GPS: gpsConceptIds } } : {}),
+}) : undefined;
 const candidateSource = new CompositeCandidateSource([
   new AtcVetSpeciesCandidateSource(),
-  new CatalogCandidateSource(catalogs),
-  ...(runtimeConfig.umlsEnabled ? [new UmlsClient({
-    apiKey: runtimeConfig.umlsApiKey!,
-    ...(process.env.UMLS_BASE_URL ? { baseUrl: process.env.UMLS_BASE_URL } : {}),
-  })] : []),
+  postgresStore ?? new CatalogCandidateSource(catalogs),
+  ...(umls ? [postgresStore
+    ? new PersistingCandidateSource(umls, async (candidates) => {
+        await postgresStore.upsertCandidates(candidates, 'UMLS');
+      })
+    : umls] : []),
 ]);
 const snomedFhirBaseUrl = process.env.SNOMED_FHIR_BASE_URL?.trim();
 const snomedValueSets = snomedFhirBaseUrl
@@ -76,7 +98,22 @@ const reviewedMappings = reviewedMappingKey
     })
   : undefined;
 const server = createTerminologyServer({
-  candidateService: new CandidateService(candidateSource, catalogs, snomedValueSets, ncbiTaxonomy),
+  candidateService: new CandidateService(candidateSource, postgresStore ? [] : catalogs, snomedValueSets, {
+    lookup: async (input) => {
+      const stored = await postgresStore?.lookup(input);
+      if (stored?.text && stored.display) return stored;
+      const resolved = await ncbiTaxonomy?.lookup(input) ?? await umls?.lookup(input);
+      if (resolved && postgresStore) await postgresStore.upsertExactLabels(resolved, 'online-exact-lookup');
+      if (!stored) return resolved;
+      if (!resolved) return stored;
+      return {
+        ...resolved,
+        ...stored,
+        ...(stored.text ? { text: stored.text, textLanguage: stored.textLanguage } : {}),
+        ...(stored.display ? { display: stored.display, displayLanguage: stored.displayLanguage } : {}),
+      };
+    },
+  }),
   ...(snapshotDistribution ? { snapshotDistribution } : {}),
   ...(reviewedMappings ? { reviewedMappings } : {}),
   ...((process.env.TERMINOLOGY_SERVICE_TOKEN?.trim() || staticServiceTokens.length || trustedOidcProviders.length)
@@ -93,6 +130,12 @@ const server = createTerminologyServer({
 });
 const port = Number(process.env.PORT ?? 8080);
 server.listen(port, '0.0.0.0');
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    server.close(() => void databasePool?.end().finally(() => process.exit(0)));
+  });
+}
 
 function requiredSnapshotSetting(name: string): string {
   const value = process.env[name]?.trim();

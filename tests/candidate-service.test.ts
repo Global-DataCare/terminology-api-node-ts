@@ -142,6 +142,37 @@ test('uses an exact upstream only after the reviewed local catalog misses', asyn
   assert.equal(upstreamCalls, 1);
 });
 
+test('never labels localized candidate text as canonical English display', async () => {
+  let exactCalls = 0;
+  const service = new CandidateService({
+    search: async () => [{
+      source: 'ICD10', system: 'http://hl7.org/fhir/sid/icd-10', code: 'J45', display: 'Asma', language: 'es',
+    }],
+  }, [{
+    language: 'es',
+    data: [{
+      id: 'http://hl7.org/fhir/sid/icd-10', attributes: { J45: 'Asma' },
+      meta: { source: 'ICD10', license: 'official-test-catalog' },
+    }],
+  }], undefined, {
+    lookup: async (input) => {
+      exactCalls += 1;
+      return {
+        system: input.system, code: input.code,
+        display: 'Asthma', displayLanguage: 'en',
+      };
+    },
+  });
+
+  const response = await service.search({
+    text: 'asma', language: 'es', claim: 'Condition.code', sources: ['ICD10'],
+  });
+  assert.equal(exactCalls, 1);
+  assert.deepEqual(response.data[0]?.meta.labels?.J45, {
+    text: 'Asma', textLanguage: 'es', display: 'Asthma', displayLanguage: 'en',
+  });
+});
+
 test('routes a bound IPS field only to its ValueSet source and never falls back to unconstrained UMLS', async () => {
   let unconstrainedCalls = 0;
   let boundSearchCalls = 0;

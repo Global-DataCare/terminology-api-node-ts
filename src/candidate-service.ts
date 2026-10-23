@@ -95,8 +95,23 @@ export class CandidateService {
 
       const local = this.#lookup(input.language, candidate.system, candidate.code, [candidate.source]);
       const international = this.#lookup('en', candidate.system, candidate.code, [candidate.source]);
-      const text = local?.display ?? candidate.display;
-      const display = international?.display ?? candidate.display;
+      const candidateLanguage = normalizedLanguage(candidate.language);
+      const requestedLanguages = languageCandidates(input.language);
+      const candidateIsRequested = candidateLanguage
+        ? requestedLanguages.includes(candidateLanguage) || requestedLanguages.includes(candidateLanguage.split('-')[0]!)
+        : false;
+      const candidateIsEnglish = candidateLanguage === 'en' || candidateLanguage.startsWith('en-');
+      const exact = input.claim && this.#exactLabelSource && (!local || !international)
+        ? await this.#exactLabelSource.lookup({
+            system: candidate.system,
+            code: candidate.code,
+            language: input.language,
+            sources: [candidate.source],
+          })
+        : undefined;
+      const text = local?.display ?? exact?.text ?? (candidateIsRequested ? candidate.display : candidate.display);
+      const display = international?.display ?? exact?.display ?? (candidateIsEnglish ? candidate.display : undefined);
+      if (input.claim && !display) throw new Error('canonical_english_label_missing');
       Object.defineProperty(resource.attributes, candidate.code, {
         value: text,
         enumerable: true,
@@ -107,8 +122,8 @@ export class CandidateService {
       if (input.claim) {
         resource.labels[candidate.code] = {
           text,
-          display,
-          textLanguage: local?.language ?? candidate.language ?? 'und',
+          display: display!,
+          textLanguage: local?.language ?? exact?.textLanguage ?? candidate.language ?? 'und',
           displayLanguage: 'en',
         };
       }

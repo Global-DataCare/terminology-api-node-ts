@@ -320,5 +320,10 @@ references, never credentials. Replace `TERMINOLOGY_IMAGE_BY_DIGEST`, create the
 portal BFFs. The NLM API remains hosted by NLM; this pod is the policy, response
 shape and reviewed-label adapter, not a self-hosted copy of UMLS.
 
-## Future local UMLS index
+`deploy/postgres-kubernetes.yaml` runs the private normalized terminology store.
+Create `terminology-postgres` with separate `password` and `database-url` keys
+before applying it. PostgreSQL stores code identity, current multilingual labels
+and source membership separately; it is not exposed outside the namespace.
+
+## PostgreSQL terminology cache
 

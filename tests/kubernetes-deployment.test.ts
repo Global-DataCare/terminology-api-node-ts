@@ -23,6 +23,7 @@ test('declares a numeric non-root identity for the terminology container', async
   assert.match(deployment, /name:\s*terminology-api-snapshot-profile/);
   assert.match(deployment, /TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON/);
   assert.match(deployment, /TERMINOLOGY_STATIC_SERVICE_TOKENS_JSON/);
+  assert.match(deployment, /TERMINOLOGY_DATABASE_URL/);
   assert.match(deployment, /static-service-tokens-json/);
   assert.match(deployment, /name:\s*terminology-api-auth/);
   assert.match(deployment, /trusted-oidc-providers-json/);
@@ -40,9 +41,20 @@ test('allows the full GPS catalogs to initialize before health probes enforce av
   const deployment = await readFile(new URL('../deploy/kubernetes.yaml', import.meta.url), 'utf8');
 
   assert.match(deployment, /startupProbe:\s*\n\s*httpGet:\s*\{ path: \/health, port: http \}/);
-  assert.match(deployment, /failureThreshold:\s*30/);
+  assert.match(deployment, /failureThreshold:\s*120/);
   assert.match(deployment, /requests:\s*\{ cpu: 100m, memory: 512Mi \}/);
   assert.match(deployment, /limits:\s*\{ cpu: 1, memory: 1Gi \}/);
+});
+
+test('pins a private normalized PostgreSQL terminology store', async () => {
+  const deployment = await readFile(new URL('../deploy/postgres-kubernetes.yaml', import.meta.url), 'utf8');
+
+  assert.match(deployment, /kind:\s*StatefulSet/);
+  assert.match(deployment, /name:\s*terminology-postgres/);
+  assert.match(deployment, /postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94/);
+  assert.match(deployment, /runAsNonRoot:\s*true/);
+  assert.match(deployment, /storage:\s*5Gi/);
+  assert.doesNotMatch(deployment, /kind:\s*(?:Ingress|HTTPRoute)/);
 });
 
 

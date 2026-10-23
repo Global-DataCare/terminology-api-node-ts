@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Release `0.2.36` with normalized PostgreSQL terminology persistence. Repeated
+  GPS concepts share one `system|code` identity, source membership remains
+  separate, and successful official UMLS Spanish/English labels are copied by
+  exact code for local reuse. GPS Spanish search is constrained by the mounted
+  GPS membership set, and `Condition.code` can no longer label Spanish text as
+  canonical English display.
+
 - Release `0.2.35` accepting Secret-backed, independently revocable static service tokens for
   staging integrators while retaining the legacy compatibility token and
   trusted OIDC providers.
