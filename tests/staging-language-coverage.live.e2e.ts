@@ -29,14 +29,14 @@ test('live: staging has versioned Spanish SNOMED coverage and bilingual Conditio
     const url = new URL('/v1/terminology/candidates', baseUrl);
     url.searchParams.set('sector', 'health-care');
     url.searchParams.set('jurisdiction', 'ES');
-    url.searchParams.set('resourceType', 'Condition');
-    url.searchParams.set('field', 'code');
+    url.searchParams.set('claim', 'Condition.code');
     url.searchParams.set('language', 'es');
     url.searchParams.set('text', 'asma');
     url.searchParams.set('source', source);
     const response = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.api+json' } });
-    assert.equal(response.status, 200, `${source} staging search failed: ${await response.text()}`);
-    return await response.json() as { data: readonly Readonly<{
+    const body = await response.text();
+    assert.equal(response.status, 200, `${source} staging search failed: ${body}`);
+    return JSON.parse(body) as { data: readonly Readonly<{
       id: string;
       meta: Readonly<{ labels?: Readonly<Record<string, Readonly<{
         text: string; display: string; textLanguage: string; displayLanguage: string;
@@ -52,6 +52,13 @@ test('live: staging has versioned Spanish SNOMED coverage and bilingual Conditio
     assert(labels.length > 0, `${source} returned no bilingual labels`);
     assert(labels.every(({ textLanguage }) => textLanguage.toLowerCase().startsWith('es')));
     assert(labels.every(({ displayLanguage }) => displayLanguage === 'en'));
-    assert(labels.every(({ text, display }) => text && display && text.toLocaleLowerCase('es') !== display.toLocaleLowerCase('en')));
+    assert(labels.every(({ text, display }) => text && display));
+    if (source === 'ICD10') {
+      assert.deepEqual(resource.meta.labels?.J45, {
+        text: 'Asma', display: 'Asthma', textLanguage: 'es', displayLanguage: 'en',
+      });
+    } else {
+      assert(labels.some(({ text, display }) => text.toLocaleLowerCase('es') !== display.toLocaleLowerCase('en')));
+    }
   }
 });

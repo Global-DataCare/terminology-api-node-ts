@@ -165,17 +165,18 @@ export class UmlsClient implements CandidateSource, ExactCodeLabelSource {
     const canonicalScope = input.sources?.length === 1 ? input.sources[0]! : undefined;
     const membership = canonicalScope ? this.#sourceScopeCodeFilters[canonicalScope] : undefined;
     if (membership && !membership.has(input.code)) return undefined;
+    const requestedLanguage = input.language.trim().toLowerCase().split('-')[0] || 'und';
+    const localSourceHasRequestedLanguage = requestedLanguage === 'en' || localSource === 'SCTSPA';
     const [text, display] = await Promise.all([
-      localSource ? this.#lookupSourceCode(localSource, input.code) : undefined,
+      localSource && localSourceHasRequestedLanguage ? this.#lookupSourceCode(localSource, input.code) : undefined,
       englishSource ? this.#lookupSourceCode(englishSource, input.code) : undefined,
     ]);
     if (!text && !display) return undefined;
-    const requestedLanguage = input.language.trim().toLowerCase().split('-')[0] || 'und';
     return {
       system: input.system,
       code: input.code,
       ...(input.version ? { version: input.version } : {}),
-      ...(text ? { text, textLanguage: localSource === 'SCTSPA' ? 'es' : requestedLanguage } : {}),
+      ...(text ? { text, textLanguage: localSource === 'SCTSPA' ? 'es' : 'en' } : {}),
       ...(display ? { display, displayLanguage: 'en' as const } : {}),
     };
   }

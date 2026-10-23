@@ -221,6 +221,26 @@ test('reports authoritative UMLS source languages and versions for deployment ad
   }]);
 });
 
+test('does not mislabel the English UMLS ICD10 source as requested Spanish text', async () => {
+  const client = new UmlsClient({
+    apiKey: 'top-secret',
+    fetch: async (input) => {
+      const url = new URL(String(input));
+      assert.equal(url.searchParams.get('sabs'), 'ICD10');
+      return Response.json({ result: { results: [
+        { rootSource: 'ICD10', ui: 'J45', name: 'Asthma' },
+      ] } });
+    },
+  });
+
+  assert.deepEqual(await client.lookup({
+    system: 'http://hl7.org/fhir/sid/icd-10', code: 'J45', language: 'es', sources: ['ICD10'],
+  }), {
+    system: 'http://hl7.org/fhir/sid/icd-10', code: 'J45',
+    display: 'Asthma', displayLanguage: 'en',
+  });
+});
+
 test('leaves a local-only ATCvet request to the catalog adapter without failing the composite search', async () => {
   let requested = false;
   const client = new UmlsClient({
