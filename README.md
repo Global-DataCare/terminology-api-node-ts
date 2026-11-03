@@ -6,6 +6,9 @@ versioned ValueSet expansion and validation. Portals call it through their
 authenticated BFF; browsers never receive upstream credentials or backend
 bearer tokens.
 
+Repository rules and executable contracts are indexed in
+[`docs/RULES_INDEX.md`](docs/RULES_INDEX.md).
+
 The disposable Antifraud Beta profile is catalog-only and sets
 `TERMINOLOGY_UPSTREAM_UMLS_ENABLED=false`. Its packaged English and Spanish
 qualification catalog is synthetic, versioned, non-authoritative and bound to
