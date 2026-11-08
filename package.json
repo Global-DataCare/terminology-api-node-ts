@@ -1,6 +1,6 @@
 {
   "name": "terminology-api-node-ts",
-  "version": "0.2.36",
+  "version": "0.2.37",
   "private": true,
   "description": "Product-neutral terminology policy and candidate API",
   "author": "Connecting Solution & Applications Ltd. (ConnectHealth.info)",
@@ -16,10 +16,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test tests/*.test.ts",
+    "test": "npm run build && node --test --test-concurrency=1 tests/*.test.ts",
     "test:e2e:live": "npm run build && node --test tests/*.live.e2e.ts",
     "test:e2e:live:file": "npm run build && node scripts/run-live-e2e-from-credential-file.mjs",
-    "check": "npm run typecheck && npm test && npm run build",
+    "check": "npm run typecheck && npm test",
     "start": "node dist/index.js",
     "dev": "node --watch src/index.ts",
     "cli": "node dist/cli.js"

@@ -238,14 +238,16 @@ export class PostgresTerminologyStore implements CandidateSource, ExactCodeLabel
   }
 
   async #upsertConcepts(concepts: readonly Concept[]): Promise<void> {
-    await this.#batch(concepts, 2, (offset) => `($${offset + 1}, $${offset + 2})`, `
+    const unique = deduplicate(concepts, ({ system, code }) => `${system}\u0000${code}`);
+    await this.#batch(unique, 2, (offset) => `($${offset + 1}, $${offset + 2})`, `
       INSERT INTO terminology_concept (system, code) VALUES %VALUES%
       ON CONFLICT (system, code) DO NOTHING
     `, ({ system, code }) => [system, code]);
   }
 
   async #upsertLabels(labels: readonly Label[]): Promise<void> {
-    await this.#batch(labels, 5, (offset) => `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5})`, `
+    const unique = deduplicate(labels, ({ system, code, language }) => `${system}\u0000${code}\u0000${language}`);
+    await this.#batch(unique, 5, (offset) => `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5})`, `
       INSERT INTO terminology_label (system, code, language, display, provenance) VALUES %VALUES%
       ON CONFLICT (system, code, language) DO UPDATE SET
         display = EXCLUDED.display, provenance = EXCLUDED.provenance, updated_at = now()
@@ -253,7 +255,8 @@ export class PostgresTerminologyStore implements CandidateSource, ExactCodeLabel
   }
 
   async #upsertMemberships(memberships: readonly Membership[]): Promise<void> {
-    await this.#batch(memberships, 4, (offset) => `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4})`, `
+    const unique = deduplicate(memberships, ({ source, system, code }) => `${source}\u0000${system}\u0000${code}`);
+    await this.#batch(unique, 4, (offset) => `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4})`, `
       INSERT INTO terminology_membership (source, system, code, active) VALUES %VALUES%
       ON CONFLICT (source, system, code) DO UPDATE SET
         active = EXCLUDED.active, updated_at = now()
@@ -261,7 +264,8 @@ export class PostgresTerminologyStore implements CandidateSource, ExactCodeLabel
   }
 
   async #upsertReleases(releases: readonly Release[]): Promise<void> {
-    await this.#batch(releases, 4, (offset) => `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4})`, `
+    const unique = deduplicate(releases, ({ source, language }) => `${source}\u0000${language}`);
+    await this.#batch(unique, 4, (offset) => `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4})`, `
       INSERT INTO terminology_release (source, language, release, effective_from) VALUES %VALUES%
       ON CONFLICT (source, language) DO UPDATE SET
         release = EXCLUDED.release, effective_from = EXCLUDED.effective_from,
@@ -281,4 +285,14 @@ export class PostgresTerminologyStore implements CandidateSource, ExactCodeLabel
       await this.#database.query(sql.replace('%VALUES%', tuples), values);
     }
   }
+}
+
+function deduplicate<T>(items: readonly T[], identity: (item: T) => string): T[] {
+  const identities = new Set<string>();
+  return items.filter((item) => {
+    const key = identity(item);
+    if (identities.has(key)) return false;
+    identities.add(key);
+    return true;
+  });
 }

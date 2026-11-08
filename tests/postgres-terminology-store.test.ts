@@ -76,3 +76,30 @@ test('copies online labels with explicit upstream provenance', async () => {
   assert(calls.some(({ values }) => values?.includes('UMLS:SCTSPA')));
   assert(calls.some(({ values }) => values?.includes('asma')));
 });
+
+test('deduplicates repeated upstream candidates before a PostgreSQL upsert', async () => {
+  const calls: Array<{ text: string; values?: readonly unknown[] }> = [];
+  const store = new PostgresTerminologyStore({
+    query: async (text, values) => {
+      calls.push({ text, values });
+      return { rows: [], rowCount: 0 };
+    },
+  });
+
+  await store.upsertCandidates([{
+    source: 'SNOMEDCT_US', system: 'http://snomed.info/sct', code: '15574005',
+    display: 'Fracture of foot', language: 'en',
+  }, {
+    // UMLS may return more than one atom for the same source code. PostgreSQL
+    // rejects duplicate conflict keys in one INSERT even with ON CONFLICT.
+    source: 'SNOMEDCT_US', system: 'http://snomed.info/sct', code: '15574005',
+    display: 'Foot fracture (duplicate atom)', language: 'en',
+  }], 'UMLS');
+
+  const conceptInsert = calls.find(({ text }) => text.includes('INSERT INTO terminology_concept'));
+  const labelInsert = calls.find(({ text }) => text.includes('INSERT INTO terminology_label'));
+  assert.equal(conceptInsert?.values?.length, 2);
+  assert.equal(labelInsert?.values?.length, 5);
+  assert(labelInsert?.values?.includes('Fracture of foot'));
+  assert.equal(labelInsert?.values?.includes('Foot fracture (duplicate atom)'), false);
+});

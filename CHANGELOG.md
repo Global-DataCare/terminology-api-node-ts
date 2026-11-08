@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Prepare `0.2.37` with synchronized package/lock/OpenAPI metadata for the
+  PostgreSQL duplicate-key correction. The immutable pre-change source fails
+  the duplicate-atom regression; the working correction passes that regression
+  and the related candidate tests. Deployment/readback remains unverified.
+- `npm run check` passes on Node `26.13.0`: typecheck, compiled runtime and
+  all 127 local tests, one test-file worker, no skips. The online veterinary
+  candidate failure remains a separate deployment/diagnostic gate.
+- Run local test files sequentially and compile once in `npm run check`; its
+  test step already owns the required build. Do not skip or weaken a test.
+
+- Deduplicate repeated upstream concept, label, membership and release keys
+  before PostgreSQL bulk upserts. UMLS may return several atoms for one
+  source code; phrase searches such as `Fracture of foot` now preserve the
+  first ranked candidate instead of failing the candidate endpoint.
+
 - Release `0.2.36` with normalized PostgreSQL terminology persistence. Repeated
   GPS concepts share one `system|code` identity, source membership remains
   separate, and successful official UMLS Spanish/English labels are copied by
