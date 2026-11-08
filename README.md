@@ -9,6 +9,14 @@ bearer tokens.
 Repository rules and executable contracts are indexed in
 [`docs/RULES_INDEX.md`](docs/RULES_INDEX.md).
 
+The `0.2.37` correction deduplicates upstream concept, label, source-membership
+and release keys before PostgreSQL bulk upserts, retaining the first ranked
+candidate. Repeated UMLS atoms must not make one SQL statement target the same
+unique key twice. This does not change code identities, source policy or the
+HTTP response shape. Local evidence and deployed verification are separate;
+see CHANGELOG. `npm run check` typechecks, builds once and runs the local tests
+with one test-file worker; live suites remain explicit.
+
 The disposable Antifraud Beta profile is catalog-only and sets
 `TERMINOLOGY_UPSTREAM_UMLS_ENABLED=false`. Its packaged English and Spanish
 qualification catalog is synthetic, versioned, non-authoritative and bound to
