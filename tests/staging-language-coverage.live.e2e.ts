@@ -4,6 +4,7 @@
  * 2. The authenticated staging route searches the governed GPS subset in Spanish and rejects full-edition leakage.
  * 3. Condition.code returns local `text` and canonical English `display` for both GPS and ICD-10.
  * 4. A localized label is never mislabeled as English.
+ * 5. English and Spanish foot-fracture phrases return disorders without leaking procedures from the label cache.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -59,6 +60,49 @@ test('live: staging has versioned Spanish SNOMED coverage and bilingual Conditio
       });
     } else {
       assert(labels.some(({ text, display }) => text.toLocaleLowerCase('es') !== display.toLocaleLowerCase('en')));
+    }
+  }
+});
+
+test('live: staging serves English and Spanish foot-fracture disorders without procedure leakage', async () => {
+  const baseUrl = process.env.TERMINOLOGY_API_BASE_URL?.trim();
+  const token = process.env.TERMINOLOGY_API_TOKEN?.trim();
+  assert(baseUrl, 'TERMINOLOGY_API_BASE_URL is required; staging proof never skips the deployed route');
+  assert(token, 'TERMINOLOGY_API_TOKEN is required; staging proof never bypasses authentication');
+
+  const search = async (text: string, language: 'en' | 'es') => {
+    const url = new URL('/v1/terminology/candidates', baseUrl);
+    url.searchParams.set('sector', 'health-care');
+    url.searchParams.set('jurisdiction', 'ES');
+    url.searchParams.set('claim', 'Condition.code');
+    url.searchParams.set('language', language);
+    url.searchParams.set('text', text);
+    url.searchParams.set('source', 'SNOMED_GPS');
+    url.searchParams.set('limit', '20');
+    const response = await fetch(url, {
+      headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.api+json' },
+    });
+    const body = await response.text();
+    assert.equal(response.status, 200, `${language} search for ${text} failed: ${body}`);
+    return JSON.parse(body) as { data: readonly Readonly<{
+      meta: Readonly<{ labels?: Readonly<Record<string, Readonly<{ text: string; display: string }>>> }>;
+    }>[] };
+  };
+
+  for (const [text, language] of [
+    ['Fracture of foot', 'en'],
+    ['fractura de pie', 'es'],
+    ['fractura de metatarsiano', 'es'],
+    ['fractura de calcáneo', 'es'],
+  ] as const) {
+    const result = await search(text, language);
+    const labels = result.data.flatMap(({ meta }) => Object.entries(meta.labels ?? {}));
+    assert(labels.length > 0, `${language} search for ${text} returned no disorder candidate`);
+    assert(labels.every(([, { text: localText, display }]) => (
+      !/reduction|debridement|fixation|reducci[oó]n|desbridamiento|fijaci[oó]n/iu.test(`${localText} ${display}`)
+    )), `${language} search for ${text} leaked a procedure candidate`);
+    if (/fractura de pie|Fracture of foot/iu.test(text)) {
+      assert(labels.some(([code]) => code === '15574005'), `${text} did not return SNOMED 15574005`);
     }
   }
 });

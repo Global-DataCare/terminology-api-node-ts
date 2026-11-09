@@ -9,6 +9,13 @@ bearer tokens.
 Repository rules and executable contracts are indexed in
 [`docs/RULES_INDEX.md`](docs/RULES_INDEX.md).
 
+The `0.2.38` correction prevents the normalized PostgreSQL label cache from
+answering a semantic-group-constrained candidate request because that schema
+does not store UMLS semantic membership. `Condition.code` discovery therefore
+stays with the hosted adapter that enforces `semanticGroups=Disorders`, rather
+than mixing procedure labels into diagnosis candidates through a broad local
+text match.
+
 The `0.2.37` correction deduplicates upstream concept, label, source-membership
 and release keys before PostgreSQL bulk upserts, retaining the first ranked
 candidate. Repeated UMLS atoms must not make one SQL statement target the same
@@ -110,7 +117,10 @@ field default. Professional
 UIs may offer only the returned sources; individual UIs may silently use the
 default. UMLS discovers hosted source codes; reviewed local catalogs provide
 catalog-scoped results. Condition searches are constrained to the UMLS
-`Disorders` semantic group. Hosted UMLS searches require every concept word and
+`Disorders` semantic group. Because the normalized PostgreSQL cache does not
+store semantic membership, it fails closed for those constrained searches
+instead of treating a lexical label match as proof that a code is a disorder.
+Hosted UMLS searches require every concept word and
 the adapter rejects candidates with no lexical relation to the requested
 concept. Returning no candidate is valid and preferred to presenting an
 unrelated code. `specialty` is optional context and does not weaken these

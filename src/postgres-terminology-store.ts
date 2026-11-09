@@ -178,6 +178,11 @@ export class PostgresTerminologyStore implements CandidateSource, ExactCodeLabel
   }
 
   public async search(input: CandidateSearchInput): Promise<readonly TerminologyCandidate[]> {
+    // This normalized cache currently stores source membership and labels, not
+    // UMLS semantic types/groups. A broad lexical match cannot prove that a
+    // SNOMED procedure is a Condition, so constrained searches stay with an
+    // adapter that can enforce the requested semantic group.
+    if (input.semanticGroup) return [];
     const values: unknown[] = [`%${input.text.trim()}%`, normalizedLanguage(input.language)];
     const where = ['m.active', 'lower(l.display) LIKE lower($1)', 'l.language = $2'];
     if (input.systems?.length) {

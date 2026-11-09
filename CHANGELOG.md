@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Prepare `0.2.38` by failing closed when the normalized PostgreSQL label cache
+  receives a semantic-group-constrained search. The cache has no semantic
+  membership, so `Condition.code` discovery remains with UMLS
+  `semanticGroups=Disorders` and cannot leak procedures through lexical-only
+  Spanish or English label matches.
+- `npm run check` passes all 128 local tests. The new authenticated staging
+  regression fails against the preceding deployment because a foot-fracture
+  Condition search still includes procedure candidates; it must pass after
+  rollout before `0.2.38` is accepted.
+
 - Prepare `0.2.37` with synchronized package/lock/OpenAPI metadata for the
   PostgreSQL duplicate-key correction. The immutable pre-change source fails
   the duplicate-atom regression; the working correction passes that regression
