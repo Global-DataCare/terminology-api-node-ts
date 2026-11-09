@@ -60,6 +60,22 @@ test('search joins governed GPS membership to the requested normalized language 
   }]);
 });
 
+test('fails closed when a semantic-group search cannot be proven by the normalized catalog', async () => {
+  let queried = false;
+  const store = new PostgresTerminologyStore({
+    query: async () => {
+      queried = true;
+      return { rows: [], rowCount: 0 };
+    },
+  });
+
+  assert.deepEqual(await store.search({
+    text: 'fractura de pie', language: 'es', systems: ['http://snomed.info/sct'],
+    sources: ['SNOMED_GPS'], semanticGroup: 'Disorders', limit: 20,
+  }), []);
+  assert.equal(queried, false);
+});
+
 test('copies online labels with explicit upstream provenance', async () => {
   const calls: Array<{ text: string; values?: readonly unknown[] }> = [];
   const store = new PostgresTerminologyStore({
