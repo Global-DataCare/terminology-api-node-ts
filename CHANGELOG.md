@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.40 - 2026-11-16
+
+- Keep mounted Spanish labels, canonical English displays and the matching
+  official designation provenance in the actual PostgreSQL-enabled service
+  composition. Database/upstream retrieval and semantic-group guards remain
+  unchanged.
+
+## 0.2.39 - 2026-11-16
 
 - Prepare `0.2.38` by failing closed when the normalized PostgreSQL label cache
   receives a semantic-group-constrained search. The cache has no semantic

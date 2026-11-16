@@ -1,4 +1,4 @@
-import { CandidateService } from './candidate-service.js';
+import { createCandidateService } from './create-candidate-service.js';
 import { CatalogCandidateSource } from './catalog-candidate-source.js';
 import { loadCatalogDirectory } from './catalog-store.js';
 import { CompositeCandidateSource } from './composite-candidate-source.js';
@@ -107,21 +107,11 @@ const reviewedMappings = reviewedMappingKey
     })
   : undefined;
 const server = createTerminologyServer({
-  candidateService: new CandidateService(candidateSource, postgresStore ? [] : catalogs, snomedValueSets, {
-    lookup: async (input) => {
-      const stored = await postgresStore?.lookup(input);
-      if (stored?.text && stored.display) return stored;
-      const resolved = await ncbiTaxonomy?.lookup(input) ?? await umls?.lookup(input);
-      if (resolved && postgresStore) await postgresStore.upsertExactLabels(resolved, 'online-exact-lookup');
-      if (!stored) return resolved;
-      if (!resolved) return stored;
-      return {
-        ...resolved,
-        ...stored,
-        ...(stored.text ? { text: stored.text, textLanguage: stored.textLanguage } : {}),
-        ...(stored.display ? { display: stored.display, displayLanguage: stored.displayLanguage } : {}),
-      };
-    },
+  candidateService: createCandidateService({ candidateSource, catalogs,
+    ...(postgresStore ? { postgresStore } : {}),
+    ...(snomedValueSets ? { snomedValueSets } : {}),
+    ...(ncbiTaxonomy ? { ncbiTaxonomy } : {}),
+    ...(umls ? { umls } : {}),
   }),
   ...(snapshotDistribution ? { snapshotDistribution } : {}),
   ...(reviewedMappings ? { reviewedMappings } : {}),
