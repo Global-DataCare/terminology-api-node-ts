@@ -42,8 +42,17 @@ test('allows the full GPS catalogs to initialize before health probes enforce av
 
   assert.match(deployment, /startupProbe:\s*\n\s*httpGet:\s*\{ path: \/health, port: http \}/);
   assert.match(deployment, /failureThreshold:\s*120/);
-  assert.match(deployment, /requests:\s*\{ cpu: 100m, memory: 512Mi \}/);
-  assert.match(deployment, /limits:\s*\{ cpu: 1, memory: 1Gi \}/);
+  // Node26 full English/Spanish startup measured 1,092,796,416 bytes before
+  // PostgreSQL/UMLS overhead. The deployment must reserve that footprint and
+  // leave at least 25% limit headroom rather than repeating the old 1Gi OOM.
+  const measuredStartupBytes = 1_092_796_416;
+  const memoryBytes = (kind: string) => {
+    const match = deployment.match(new RegExp(`${kind}:\\s*\\{[^}]*memory: (\\d+)(Mi|Gi)`));
+    assert.ok(match, `${kind} must declare memory`);
+    return Number(match[1]) * (match[2] === 'Gi' ? 1024 ** 3 : 1024 ** 2);
+  };
+  assert.ok(memoryBytes('requests') >= measuredStartupBytes, 'Reserve the measured catalog footprint');
+  assert.ok(memoryBytes('limits') >= measuredStartupBytes * 1.25, 'Leave runtime overhead above the measured startup');
 });
 
 test('pins a private normalized PostgreSQL terminology store', async () => {

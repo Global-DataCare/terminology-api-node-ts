@@ -36,6 +36,14 @@ const gpsConceptIds = new Set(catalogs.flatMap((catalog) => catalog.data.flatMap
   const lifecycle = resource.meta?.lifecycleStatus ?? catalog.meta?.lifecycleStatus;
   return source === 'SNOMED_GPS' && lifecycle !== 'inactive' ? Object.keys(resource.attributes) : [];
 })));
+const gpsVersions = new Set(catalogs.flatMap(catalog => catalog.data.flatMap(resource => {
+  const source = resource.meta?.source ?? catalog.meta?.source;
+  const lifecycle = resource.meta?.lifecycleStatus ?? catalog.meta?.lifecycleStatus;
+  const version = resource.meta?.versionId ?? catalog.meta?.versionId ?? catalog.version;
+  return source === 'SNOMED_GPS' && lifecycle !== 'inactive' && typeof version === 'string' && version.trim()
+    ? [version.trim()] : [];
+})));
+if (gpsConceptIds.size && gpsVersions.size !== 1) throw new Error('GPS membership requires one pinned release');
 const databaseUrl = process.env.TERMINOLOGY_DATABASE_URL?.trim();
 const databasePool = databaseUrl ? new Pool({ connectionString: databaseUrl, max: 10 }) : undefined;
 const postgresStore = databasePool ? new PostgresTerminologyStore(databasePool) : undefined;
@@ -61,6 +69,7 @@ const umls = runtimeConfig.umlsEnabled ? new UmlsClient({
   apiKey: runtimeConfig.umlsApiKey!,
   ...(process.env.UMLS_BASE_URL ? { baseUrl: process.env.UMLS_BASE_URL } : {}),
   ...(gpsConceptIds.size ? { sourceScopeCodeFilters: { SNOMED_GPS: gpsConceptIds } } : {}),
+  ...(gpsVersions.size ? { sourceScopeVersions: { SNOMED_GPS: [...gpsVersions][0]! } } : {}),
 }) : undefined;
 const candidateSource = new CompositeCandidateSource([
   new AtcVetSpeciesCandidateSource(),

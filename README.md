@@ -255,7 +255,7 @@ vocabulary's terms.
 
 ## Local run
 
-Node 24.15.0 is the validated runtime.
+Use Node 26.13.0 for local checks and the service image.
 
 ```sh
 npm ci

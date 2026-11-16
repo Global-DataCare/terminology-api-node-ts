@@ -256,6 +256,8 @@ export class PostgresTerminologyStore implements CandidateSource, ExactCodeLabel
       INSERT INTO terminology_label (system, code, language, display, provenance) VALUES %VALUES%
       ON CONFLICT (system, code, language) DO UPDATE SET
         display = EXCLUDED.display, provenance = EXCLUDED.provenance, updated_at = now()
+      WHERE EXCLUDED.provenance LIKE 'catalog:%'
+        OR terminology_label.provenance NOT LIKE 'catalog:%'
     `, ({ system, code, language, display, provenance }) => [system, code, language, display, provenance]);
   }
 

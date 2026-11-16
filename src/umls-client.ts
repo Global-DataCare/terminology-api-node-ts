@@ -80,6 +80,8 @@ export type UmlsClientOptions = Readonly<{
   systemSources?: Readonly<Record<string, readonly string[]>>;
   /** Membership filters required before a hosted full edition can serve a bounded source such as GPS. */
   sourceScopeCodeFilters?: Readonly<Record<string, ReadonlySet<string>>>;
+  /** Version of the verified bounded membership set, not the hosted label edition. */
+  sourceScopeVersions?: Readonly<Record<string, string>>;
 }>;
 
 /** Server-only adapter for the NLM UMLS REST search endpoint. */
@@ -90,6 +92,7 @@ export class UmlsClient implements CandidateSource, ExactCodeLabelSource {
   readonly #systemSources: Readonly<Record<string, readonly string[]>>;
   readonly #sourceSystems: ReadonlyMap<string, string>;
   readonly #sourceScopeCodeFilters: Readonly<Record<string, ReadonlySet<string>>>;
+  readonly #sourceScopeVersions: Readonly<Record<string, string>>;
 
   public constructor(options: UmlsClientOptions) {
     if (!options.apiKey.trim()) throw new Error('UMLS_API_KEY is required');
@@ -98,6 +101,7 @@ export class UmlsClient implements CandidateSource, ExactCodeLabelSource {
     this.#fetch = options.fetch ?? globalThis.fetch;
     this.#systemSources = options.systemSources ?? DEFAULT_SYSTEM_SOURCES;
     this.#sourceScopeCodeFilters = options.sourceScopeCodeFilters ?? {};
+    this.#sourceScopeVersions = options.sourceScopeVersions ?? {};
     this.#sourceSystems = new Map(
       Object.entries(this.#systemSources).flatMap(([system, sources]) => (
         sources.map((source) => [source, system] as const)
@@ -145,6 +149,8 @@ export class UmlsClient implements CandidateSource, ExactCodeLabelSource {
         code,
         display,
         language: source === 'SCTSPA' ? 'es' : 'en',
+        ...(membership && this.#sourceScopeVersions[canonicalSource]
+          ? { terminologyVersion: this.#sourceScopeVersions[canonicalSource] } : {}),
       });
       if (candidates.length >= limit) break;
     }

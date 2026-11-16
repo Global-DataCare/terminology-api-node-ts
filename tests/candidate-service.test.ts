@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CandidateService } from '../src/candidate-service.ts';
+import { CandidateService } from '../dist/candidate-service.js';
 import { CatalogCandidateSource } from '../src/catalog-candidate-source.ts';
 import { IpsValueSets } from '../dist/ips-value-sets.js';
 

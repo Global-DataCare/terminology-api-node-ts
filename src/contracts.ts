@@ -1,4 +1,8 @@
 import type { ClinicalTerminologyCandidate } from 'sos-data-utils-ts/clinical-terminology';
+import type { TerminologyLabelDesignation, TerminologyLabelProvenance } from 'terminology-data-utils-ts';
+
+export type ResolvedLabelProvenance = Pick<TerminologyLabelProvenance, 'sourceId' | 'sourceVersion' | 'policy'>
+  & Readonly<{ designation: TerminologyLabelDesignation }>;
 
 export type TerminologyCatalogResource = Readonly<{
   type?: 'terminology-system' | 'terminology-value-set';
@@ -149,6 +153,7 @@ export type ExactCodeLabels = Readonly<{
   displayLanguage?: 'en';
   valueSetMember?: true;
   terminologyVersion?: string;
+  textProvenance?: ResolvedLabelProvenance;
   /** False keeps a historic code translatable while preventing new selection. */
   active?: boolean;
 }>;
@@ -165,6 +170,7 @@ export type TerminologySystemResource = Readonly<{
       display: string;
       textLanguage: string;
       displayLanguage: 'en';
+      textProvenance?: ResolvedLabelProvenance;
     }>>>;
   }>;
 }>;

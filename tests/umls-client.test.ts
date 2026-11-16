@@ -165,6 +165,22 @@ test('uses the matching official SNOMED language edition for GPS only after enfo
   assert.equal(requested[1]?.searchParams.get('sabs'), TerminologySourceScopes.SnomedVeterinary);
 });
 
+test('GPS-filtered online candidates retain the verified membership release without relabeling the upstream edition', async () => {
+  const client = new UmlsClient({
+    apiKey: 'synthetic-test-key',
+    sourceScopeCodeFilters: { SNOMED_GPS: new Set(['22253000']) },
+    sourceScopeVersions: { SNOMED_GPS: '20260101' },
+    fetch: async () => Response.json({ result: { results: [
+      { rootSource: 'SCTSPA', ui: '22253000', name: 'dolor' },
+      { rootSource: 'SCTSPA', ui: '99999', name: 'dolor fuera de GPS' },
+    ] } }),
+  });
+  const results = await client.search({ text: 'dolor', language: 'es', systems: [TerminologySystems.SnomedCt], sources: ['SNOMED_GPS'] });
+  assert.equal(results.length, 1);
+  assert.equal(results[0].terminologyVersion, '20260101');
+  assert.equal(results[0].language, 'es');
+});
+
 test('resolves exact local text and canonical English display from governed UMLS editions', async () => {
   const client = new UmlsClient({
     apiKey: 'top-secret',

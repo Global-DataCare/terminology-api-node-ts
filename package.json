@@ -1,6 +1,6 @@
 {
   "name": "terminology-api-node-ts",
-  "version": "0.2.38",
+  "version": "0.2.39",
   "private": true,
   "description": "Product-neutral terminology policy and candidate API",
   "author": "Connecting Solution & Applications Ltd. (ConnectHealth.info)",
@@ -11,7 +11,7 @@
   },
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=26.13.0 <27"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -30,10 +30,10 @@
     "typescript": "^5.9.0"
   },
   "dependencies": {
-    "fhir-data-utils-ts": "0.3.4",
+    "fhir-data-utils-ts": "0.7.0",
     "jose": "4.15.9",
     "pg": "^8.16.3",
-    "sos-data-utils-ts": "0.3.9",
-    "terminology-data-utils-ts": "0.2.1"
+    "sos-data-utils-ts": "0.8.2",
+    "terminology-data-utils-ts": "0.2.2"
   }
 }

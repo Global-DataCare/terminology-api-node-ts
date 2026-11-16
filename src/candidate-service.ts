@@ -1,4 +1,5 @@
 import type {
+  ResolvedLabelProvenance,
   CandidateSearchInput,
   CandidateSource,
   ExactCodeLabelSource,
@@ -10,6 +11,7 @@ import type {
   ValueSetExpansionInput,
   ValueSetOptionsDocument,
 } from './contracts.js';
+import { catalogLabelProvenance } from './catalog-label-provenance.js';
 
 function normalizedLanguage(value: string | undefined): string {
   return (value ?? '').trim().replaceAll('_', '-').toLowerCase();
@@ -21,7 +23,7 @@ function languageCandidates(value: string): readonly string[] {
   return [...new Set([locale, base].filter(Boolean))];
 }
 
-type LocalLabel = Readonly<{ display: string; language: string; source?: string; active?: boolean }>;
+type LocalLabel = Readonly<{ display: string; language: string; source?: string; active?: boolean; terminologyVersion?: string; provenance?: ResolvedLabelProvenance }>;
 
 /** Resolves UMLS candidates and reviewed catalog labels without changing code identity. */
 export class CandidateService {
@@ -45,11 +47,16 @@ export class CandidateService {
         const language = normalizedLanguage(resource.language) || documentLanguage;
         const source = typeof resource.meta?.source === 'string' ? resource.meta.source : undefined;
         if (!language || !resource.id) continue;
+        const provenance = catalogLabelProvenance(catalog, resource, source ?? '');
+        const version = resource.meta?.versionId ?? catalog.meta?.versionId ?? catalog.version;
         for (const [code, display] of Object.entries(resource.attributes)) {
           if (code && display) {
             const lifecycleStatus = resource.meta?.lifecycleStatus ?? catalog.meta?.lifecycleStatus;
             const active = lifecycleStatus === 'active' ? true : lifecycleStatus === 'inactive' ? false : undefined;
-            const label = { display, language, ...(source ? { source } : {}), ...(active === undefined ? {} : { active }) };
+            const label = { display, language, ...(source ? { source } : {}), ...(active === undefined ? {} : { active }),
+              ...(typeof version === 'string' ? { terminologyVersion: version } : {}),
+              ...(provenance ? { provenance: { sourceId: provenance.sourceId, sourceVersion: provenance.sourceVersion, policy: provenance.policy, designation: provenance.designations[code]! } } : {}),
+            };
             for (const indexedLanguage of new Set([language, language.split('-')[0]!])) {
               const key = this.#key(indexedLanguage, resource.id, code);
               const labels = this.#labels.get(key) ?? [];
@@ -67,7 +74,7 @@ export class CandidateService {
     const candidates = await (input.valueSet ? this.#valueSetSource! : this.#source).search(input);
     const resources = new Map<string, {
       attributes: Record<string, string>;
-      labels: Record<string, { text: string; display: string; textLanguage: string; displayLanguage: 'en' }>;
+      labels: Record<string, { text: string; display: string; textLanguage: string; displayLanguage: 'en'; textProvenance?: ResolvedLabelProvenance }>;
       languages: Set<string>;
       sources: Set<string>;
     }>();
@@ -125,6 +132,7 @@ export class CandidateService {
           display: display!,
           textLanguage: local?.language ?? exact?.textLanguage ?? candidate.language ?? 'und',
           displayLanguage: 'en',
+          ...(local?.provenance ? { textProvenance: local.provenance } : {}),
         };
       }
       count += 1;
@@ -167,6 +175,8 @@ export class CandidateService {
       ...(text ? { text: text.display, textLanguage: text.language } : {}),
       ...(display ? { display: display.display, displayLanguage: 'en' as const } : {}),
       ...(text?.active !== undefined ? { active: text.active } : display?.active !== undefined ? { active: display.active } : {}),
+      ...(text?.provenance ? { textProvenance: text.provenance } : {}),
+      ...(text?.terminologyVersion ? { terminologyVersion: text.terminologyVersion } : {}),
     };
   }
 

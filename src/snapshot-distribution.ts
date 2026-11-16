@@ -8,6 +8,7 @@ import {
 } from 'terminology-data-utils-ts';
 import type { TerminologyCatalogDocument, TerminologyCatalogResource } from './contracts.js';
 import { terminologyCapabilities } from './terminology-capabilities.js';
+import { catalogLabelProvenance } from './catalog-label-provenance.js';
 
 export type TerminologySnapshotDistribution = Readonly<{
   snapshot: TerminologySnapshot;
@@ -53,6 +54,7 @@ export function buildTerminologySnapshotDistribution(input: Readonly<{
     const lifecycleStatus = resource.meta?.lifecycleStatus ?? catalog.meta?.lifecycleStatus;
     if (lifecycleStatus === 'inactive') return [];
     const metadata = catalogMetadata(catalog, resource, capabilities);
+    if (!metadata) return [];
     const sourceKey = [metadata.source, metadata.system, metadata.versionId].join('\u0000');
     sourceRecords.set(sourceKey, Object.freeze({
       id: metadata.source,
@@ -61,6 +63,19 @@ export function buildTerminologySnapshotDistribution(input: Readonly<{
       license: metadata.license,
       provenance: metadata.provenance,
     }));
+    const descriptionSource = resource.meta?.descriptionSource ?? catalog.meta?.descriptionSource;
+    const descriptionVersion = resource.meta?.snomedVersion ?? catalog.meta?.snomedVersion;
+    const sources = [metadata.source];
+    const labelProvenance = catalogLabelProvenance(catalog, resource, metadata.source)
+      ?? resource.meta?.labelProvenance ?? catalog.meta?.labelProvenance;
+    if (descriptionSource !== undefined || descriptionVersion !== undefined) {
+      const id = requiredString(descriptionSource, 'terminology_catalog_description_source_required');
+      const version = requiredString(descriptionVersion, 'terminology_catalog_description_version_required');
+      sourceRecords.set([id, metadata.system, version].join('\u0000'), Object.freeze({
+        id, system: metadata.system, version, license: metadata.license, provenance: metadata.provenance,
+      }));
+      sources.push(id);
+    }
     terminologyVersions[metadata.system] = metadata.versionId;
     return [{
       type: resource.type === 'terminology-value-set'
@@ -72,8 +87,9 @@ export function buildTerminologySnapshotDistribution(input: Readonly<{
       meta: {
         versionId: metadata.versionId,
         system: metadata.system,
-        sources: [metadata.source],
+        sources,
         flatClaims: metadata.flatClaims,
+        ...(labelProvenance === undefined ? {} : { labelProvenance }),
       },
     }];
   }));
@@ -106,10 +122,19 @@ function catalogMetadata(
   catalog: TerminologyCatalogDocument,
   resource: TerminologyCatalogResource,
   capabilities: ReturnType<typeof terminologyCapabilities>,
-): CatalogMetadata {
+): CatalogMetadata | undefined {
   const resourceMeta = resource.meta ?? {};
   const catalogMeta = catalog.meta ?? {};
   const source = requiredString(resourceMeta.source ?? catalogMeta.source, 'terminology_catalog_source_required');
+  const system = requiredString(resourceMeta.system ?? resource.id, 'terminology_catalog_system_required');
+  const derivedClaims = capabilities
+    .filter((capability) => capability.attributes.sources.some((candidate) => (
+      candidate.id === source && candidate.system === system
+    )))
+    .flatMap((capability) => capability.attributes.flatClaims?.code ?? []);
+  // A shared mounted directory can contain catalogs for other sectors. Their
+  // metadata cannot grant access to a source absent from the requested policy.
+  if (!derivedClaims.length) return undefined;
   const versionId = requiredString(
     resourceMeta.versionId ?? catalogMeta.versionId ?? catalog.version,
     'terminology_catalog_version_required',
@@ -119,15 +144,12 @@ function catalogMetadata(
     resourceMeta.provenance ?? catalogMeta.provenance ?? catalog.id ?? resource.id,
     'terminology_catalog_provenance_required',
   );
-  const system = requiredString(resourceMeta.system ?? resource.id, 'terminology_catalog_system_required');
   const explicitClaims = Array.isArray(resourceMeta.flatClaims)
     ? resourceMeta.flatClaims.filter((value): value is string => typeof value === 'string' && value.length > 0)
     : [];
-  const derivedClaims = capabilities
-    .filter((capability) => capability.attributes.sources.some((candidate) => (
-      candidate.id === source && candidate.system === system
-    )))
-    .flatMap((capability) => capability.attributes.flatClaims?.code ?? []);
+  if (explicitClaims.some((claim) => !derivedClaims.includes(claim))) {
+    throw new Error('terminology_catalog_flat_claims_forbidden');
+  }
   const flatClaims = [...new Set(explicitClaims.length ? explicitClaims : derivedClaims)].sort();
   if (!flatClaims.length) throw new Error('terminology_catalog_flat_claims_required');
   return { source, versionId, license, provenance, system, flatClaims };
