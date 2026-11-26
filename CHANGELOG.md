@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.41 - 2026-11-26
+
+- Restrict PostgreSQL animal vaccine searches to the governed ATCvet species
+  branch before ranking and limiting candidates. A partial search such as
+  `rab` returns bilingual rabies vaccine candidates for the selected species
+  without unrelated ATCvet medications entering label resolution.
+
 ## 0.2.40 - 2026-11-16
 
 - Keep mounted Spanish labels, canonical English displays and the matching
