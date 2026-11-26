@@ -1,6 +1,6 @@
 {
   "name": "terminology-api-node-ts",
-  "version": "0.2.40",
+  "version": "0.2.41",
   "private": true,
   "description": "Product-neutral terminology policy and candidate API",
   "author": "Connecting Solution & Applications Ltd. (ConnectHealth.info)",

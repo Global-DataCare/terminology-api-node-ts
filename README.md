@@ -138,7 +138,9 @@ Animal `Immunization.vaccine-code` additionally requires the exact subject
 branch. The response keeps requested-language `text` and international English
 `display` separately under each candidate's `meta.labels` entry. The legacy
 `resourceType` plus `field` query remains temporarily accepted for existing
-clients but does not activate species filtering.
+clients but does not activate species filtering. Both the file catalog and
+PostgreSQL restrict matches to the applicable branch before ranking and
+limiting results, including for partial searches such as `rab`.
 `MedicationStatement.code` uses the same canonical token contract. Animal
 sectors default to WHO ATCvet and human-health sectors default to WHO ATC;
 exact-label responses keep requested-language `text` separate from the English

@@ -193,6 +193,13 @@ export class PostgresTerminologyStore implements CandidateSource, ExactCodeLabel
       values.push(input.sources);
       where.push(`m.source = ANY($${values.length}::text[])`);
     }
+    if (input.codePrefixes?.length) {
+      values.push(input.codePrefixes);
+      where.push(`EXISTS (
+        SELECT 1 FROM unnest($${values.length}::text[]) AS allowed(prefix)
+        WHERE starts_with(m.code, allowed.prefix)
+      )`);
+    }
     values.push(Math.max(1, Math.min(50, Math.trunc(input.limit ?? 20))));
     const result = await this.#database.query(`
       SELECT m.source, m.system, m.code, l.display, l.language, r.release AS terminology_version

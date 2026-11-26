@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Terminology Candidate API
-  version: 0.2.40
+  version: 0.2.41
   description: Jurisdiction-aware terminology capabilities and candidate discovery backed by hosted UMLS, reviewed catalogs and private FHIR terminology services.
 paths:
   /health:
@@ -92,7 +92,7 @@ paths:
         - name: ncbiTaxonomyId
           in: query
           required: false
-          description: Required for animal Immunization.vaccine-code; exact NCBI Taxonomy identifier used to derive the ATCvet QI species branch.
+          description: Required for animal Immunization.vaccine-code; exact NCBI Taxonomy identifier used to limit ATCvet results to the QI species branch before ranking and pagination.
           schema: { type: string, pattern: '^[0-9]{1,12}$', examples: ['9615', '9685', '9796', '9913', '9823', '9940', '9925', '9031'] }
         - name: source
           in: query
