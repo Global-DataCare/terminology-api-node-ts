@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.42 - 2026-12-03
+
+- Pin the build and runtime container stages to the verified Node.js 26.14.0 LTS base image.
+
 ## 0.2.41 - 2026-11-26
 
 - Restrict PostgreSQL animal vaccine searches to the governed ATCvet species
