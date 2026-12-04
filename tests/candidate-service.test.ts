@@ -225,3 +225,20 @@ test('falls back to a catalog label and reports its language when the English la
     J46: { text: 'Status asthmaticus', textLanguage: 'en', display: 'Status asthmaticus', displayLanguage: 'en' },
   });
 });
+
+test('looks in English when a governed query matches only the English catalog', async () => {
+  const source = new CatalogCandidateSource([{
+    language: 'en',
+    data: [{
+      id: 'http://hl7.org/fhir/sid/icd-10',
+      attributes: { J45: 'Asthma' },
+      meta: { source: 'ICD10', license: 'official-test-catalog' },
+    }],
+  }]);
+  const response = await new CandidateService(source).search({
+    text: 'asthma', language: 'es', claim: 'Condition.code', sources: ['ICD10'],
+  });
+  assert.deepEqual(response.data[0]?.meta.labels?.J45, {
+    text: 'Asthma', textLanguage: 'en', display: 'Asthma', displayLanguage: 'en',
+  });
+});

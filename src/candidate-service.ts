@@ -70,8 +70,12 @@ export class CandidateService {
   }
 
   public async search(input: CandidateSearchInput): Promise<TerminologyCandidateDocument> {
-    if (input.valueSet && !this.#valueSetSource) throw new Error('value_set_source_unavailable');
-    const candidates = await (input.valueSet ? this.#valueSetSource! : this.#source).search(input);
+    const source = input.valueSet ? this.#valueSetSource : this.#source;
+    if (!source) throw new Error('value_set_source_unavailable');
+    let candidates = await source.search(input);
+    if (input.claim && !candidates.length && !languageCandidates(input.language).includes('en')) {
+      candidates = await source.search({ ...input, language: 'en' });
+    }
     const resources = new Map<string, {
       attributes: Record<string, string>;
       labels: Record<string, { text: string; display: string; textLanguage: string; displayLanguage: string; textProvenance?: ResolvedLabelProvenance }>;

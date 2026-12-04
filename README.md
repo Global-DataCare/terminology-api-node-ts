@@ -203,7 +203,8 @@ never offered as a creation candidate.
 Candidate search returns the requested-language label as `text` and prefers
 English for `display`. If one of those languages is unavailable, it uses the
 available catalog label for the same code and reports its language in
-`textLanguage` and `displayLanguage`. Exact-code lookup retains its separately
+`textLanguage` and `displayLanguage`. For a governed claim with no local
+matches, the same query is also tried against English labels. Exact-code lookup retains its separately
 typed English designation. A fallback never translates the input or changes
 the code, system, or source scope.
 
