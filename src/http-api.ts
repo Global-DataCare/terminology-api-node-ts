@@ -263,7 +263,12 @@ function parseReviewedRecord(value: Record<string, unknown>): ReviewedMappingRec
   const candidates = value.candidates.map((candidateValue) => {
     if (!candidateValue || typeof candidateValue !== 'object' || Array.isArray(candidateValue)) throw new Error('review candidate is invalid');
     const candidate = candidateValue as Record<string, unknown>;
+    const language = String(candidate.language ?? '').trim();
+    if (language && !/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language)) {
+      throw new Error('review candidate language is invalid');
+    }
     const parsed: TerminologyCandidate = {
+      ...(language ? { language } : {}),
       source: String(candidate.source ?? '').trim(), system: String(candidate.system ?? '').trim(),
       code: String(candidate.code ?? '').trim(), display: String(candidate.display ?? '').trim(),
     };
@@ -405,12 +410,27 @@ export function createTerminologyServer(options: ApiOptions) {
       if (options.reviewedMappings && url.searchParams.get('jurisdiction')?.trim()) {
         const match = await options.reviewedMappings.findApproved(parseReviewedQuery(url));
         if (match) {
+          const labels = match.language && options.candidateService.lookup
+            ? await options.candidateService.lookup({
+                system: match.system, code: match.code, language: input.language, sources: [match.source],
+              })
+            : undefined;
+          const display = labels?.display ?? match.display;
+          const displayLanguage = labels?.displayLanguage ?? match.language;
+          const text = labels?.text ?? display;
+          const textLanguage = labels?.textLanguage ?? displayLanguage;
           send(response, 200, {
             jsonapi: { version: '1.1' },
             data: [{
               type: 'terminology-system', id: match.system,
-              attributes: { [match.code]: match.display },
-              meta: { language: input.language, sources: [match.source] },
+              attributes: { [match.code]: text },
+              meta: {
+                language: textLanguage ?? input.language,
+                sources: [match.source],
+                ...(displayLanguage && textLanguage ? {
+                  labels: { [match.code]: { text, textLanguage, display, displayLanguage } },
+                } : {}),
+              },
             }],
             meta: { count: 1, language: input.language, reviewedExact: true },
           });

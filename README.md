@@ -200,6 +200,14 @@ out-of-set code may still be rendered with the `Coding.display` supplied by the
 source resource, but this service returns no generated label and the code is
 never offered as a creation candidate.
 
+Candidate search returns the requested-language label as `text` and prefers
+English for `display`. If one of those languages is unavailable, it uses the
+available catalog label for the same code and reports its language in
+`textLanguage` and `displayLanguage`. For a governed claim with no local
+matches, the same query is also tried against English labels. Exact-code lookup retains its separately
+typed English designation. A fallback never translates the input or changes
+the code, system, or source scope.
+
 `GET /v1/terminology/value-set-options` is the UI/BFF expansion boundary. The
 caller supplies a canonical flat `claim` (or its governed FHIR `field`) and the
 service resolves the ValueSet; callers cannot inject an arbitrary ValueSet URL.

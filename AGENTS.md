@@ -15,8 +15,9 @@ owners instead of selecting an unverified fallback.
 - Use only pinned, licensed and provenance-recorded official sources or the
   explicitly synthetic Demo catalog. Never present Demo, inferred or partial
   content as an official release.
-- Preserve requested-language local `text` separately from canonical English
-  `display`; a fallback label never changes code identity or source language.
+- Preserve requested-language local `text` separately from the preferred English
+  `display`. Candidate fallback uses the catalog designation for the same code
+  and records its language. Exact-code lookup retains the typed English display.
 - Keep human and veterinary source policies separate. Animal vocabulary must
   not leak into human care, and a source or sector reference grants no clinical
   authority.

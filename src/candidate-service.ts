@@ -70,11 +70,15 @@ export class CandidateService {
   }
 
   public async search(input: CandidateSearchInput): Promise<TerminologyCandidateDocument> {
-    if (input.valueSet && !this.#valueSetSource) throw new Error('value_set_source_unavailable');
-    const candidates = await (input.valueSet ? this.#valueSetSource! : this.#source).search(input);
+    const source = input.valueSet ? this.#valueSetSource : this.#source;
+    if (!source) throw new Error('value_set_source_unavailable');
+    let candidates = await source.search(input);
+    if (input.claim && !candidates.length && !languageCandidates(input.language).includes('en')) {
+      candidates = await source.search({ ...input, language: 'en' });
+    }
     const resources = new Map<string, {
       attributes: Record<string, string>;
-      labels: Record<string, { text: string; display: string; textLanguage: string; displayLanguage: 'en'; textProvenance?: ResolvedLabelProvenance }>;
+      labels: Record<string, { text: string; display: string; textLanguage: string; displayLanguage: string; textProvenance?: ResolvedLabelProvenance }>;
       languages: Set<string>;
       sources: Set<string>;
     }>();
@@ -103,10 +107,6 @@ export class CandidateService {
       const local = this.#lookup(input.language, candidate.system, candidate.code, [candidate.source]);
       const international = this.#lookup('en', candidate.system, candidate.code, [candidate.source]);
       const candidateLanguage = normalizedLanguage(candidate.language);
-      const requestedLanguages = languageCandidates(input.language);
-      const candidateIsRequested = candidateLanguage
-        ? requestedLanguages.includes(candidateLanguage) || requestedLanguages.includes(candidateLanguage.split('-')[0]!)
-        : false;
       const candidateIsEnglish = candidateLanguage === 'en' || candidateLanguage.startsWith('en-');
       const exact = input.claim && this.#exactLabelSource && (!local || !international)
         ? await this.#exactLabelSource.lookup({
@@ -116,22 +116,23 @@ export class CandidateService {
             sources: [candidate.source],
           })
         : undefined;
-      const text = local?.display ?? exact?.text ?? (candidateIsRequested ? candidate.display : candidate.display);
-      const display = international?.display ?? exact?.display ?? (candidateIsEnglish ? candidate.display : undefined);
-      if (input.claim && !display) throw new Error('canonical_english_label_missing');
+      const english = international?.display ?? exact?.display ?? (candidateIsEnglish ? candidate.display : undefined);
+      const text = local?.display ?? exact?.text ?? english ?? candidate.display;
+      const textLanguage = local?.language ?? exact?.textLanguage ?? (english ? 'en' : candidateLanguage || 'und');
+      const display = english ?? text;
       Object.defineProperty(resource.attributes, candidate.code, {
         value: text,
         enumerable: true,
         configurable: true,
         writable: true,
       });
-      resource.languages.add(local?.language ?? candidate.language ?? 'und');
+      resource.languages.add(textLanguage);
       if (input.claim) {
         resource.labels[candidate.code] = {
           text,
-          display: display!,
-          textLanguage: local?.language ?? exact?.textLanguage ?? candidate.language ?? 'und',
-          displayLanguage: 'en',
+          display,
+          textLanguage,
+          displayLanguage: english ? 'en' : textLanguage,
           ...(local?.provenance ? { textProvenance: local.provenance } : {}),
         };
       }
