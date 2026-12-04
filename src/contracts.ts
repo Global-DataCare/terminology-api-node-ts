@@ -169,7 +169,7 @@ export type TerminologySystemResource = Readonly<{
       text: string;
       display: string;
       textLanguage: string;
-      displayLanguage: 'en';
+      displayLanguage: string;
       textProvenance?: ResolvedLabelProvenance;
     }>>>;
   }>;

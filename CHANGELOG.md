@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.43 - 2026-12-04
+
+- Prefer English for candidate display and use the available catalog label when the preferred label is absent. Return the actual language for both display and local text, including in reviewed candidates.
+
 ## 0.2.42 - 2026-12-03
 
 - Pin the build and runtime container stages to the verified Node.js 26.14.0 LTS base image.

@@ -203,3 +203,25 @@ test('routes a bound IPS field only to its ValueSet source and never falls back 
     'http://snomed.info/sct': 'http://snomed.info/sct/999991001000101/version/20240701',
   });
 });
+
+test('falls back to a catalog label and reports its language when the English label is absent', async () => {
+  const input = { text: 'asma', language: 'es-ES', claim: 'Condition.code', sources: ['ICD10'] };
+  const source = {
+    search: async () => [
+      { source: 'ICD10', system: 'http://hl7.org/fhir/sid/icd-10', code: 'J45', display: 'Asma', language: 'es' },
+      { source: 'ICD10', system: 'http://hl7.org/fhir/sid/icd-10', code: 'J46', display: 'Status asthmaticus', language: 'en' },
+    ],
+  };
+  const service = new CandidateService(source, [], undefined, {
+    lookup: async ({ code, system }) => code === 'J45'
+      ? { system, code, text: 'Asma', textLanguage: 'es' }
+      : { system, code, display: 'Status asthmaticus', displayLanguage: 'en' },
+  });
+
+  const [group] = (await service.search(input)).data;
+  assert.deepEqual(group.attributes, { J45: 'Asma', J46: 'Status asthmaticus' });
+  assert.deepEqual(group.meta.labels, {
+    J45: { text: 'Asma', textLanguage: 'es', display: 'Asma', displayLanguage: 'es' },
+    J46: { text: 'Status asthmaticus', textLanguage: 'en', display: 'Status asthmaticus', displayLanguage: 'en' },
+  });
+});
