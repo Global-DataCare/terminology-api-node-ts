@@ -345,6 +345,10 @@ migration; replacing it directly makes historic mappings unreadable.
 
 ## Kubernetes
 
+The Helm delivery guide covers DNS and TLS, catalog import, and portal
+authorisation. [English](docs/KUBERNETES_DELIVERY.md) ·
+[Español](docs/KUBERNETES_DELIVERY.es.md).
+
 `deploy/kubernetes.yaml` deliberately contains an image placeholder and secret
 references, never credentials. Replace `TERMINOLOGY_IMAGE_BY_DIGEST`, create the
 `terminology-api` Secret, apply the resources, and expose the Service only to
