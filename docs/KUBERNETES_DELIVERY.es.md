@@ -70,6 +70,8 @@ helm upgrade --install "$RELEASE" "$CHART" -n "$NS" \
 
 ## 3. Importar el catálogo entregado
 
+- Conservar los avisos de licencia y atribución junto al lote. Consultar los
+  [avisos de Terminology Service](TERMINOLOGY_NOTICES.md) antes de publicarlo.
 - Descomprimir el lote aprobado y definir `CATALOG_DIR` con la ruta del directorio que contiene `catalogs/*.json` y `SHA256SUMS`. Revisar sistema, versión, idioma y licencia en el inventario.
 - Ejecutar en la misma sesión Bash del paso anterior. Si el Job falla, revisar sus logs antes de habilitar la API.
 

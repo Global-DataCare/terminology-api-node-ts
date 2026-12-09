@@ -70,6 +70,8 @@ helm upgrade --install "$RELEASE" "$CHART" -n "$NS" \
 
 ## 3. Import the supplied catalog
 
+- Keep the licence and attribution notices with the batch. See the
+  [Terminology Service notices](TERMINOLOGY_NOTICES.md) before publishing it.
 - Extract the approved batch. Set `CATALOG_DIR` to the directory containing `catalogs/*.json` and `SHA256SUMS`. Check the inventory for system, version, language and licence.
 - Run in the same Bash session as the previous step. If the Job fails, review its logs before enabling the API.
 

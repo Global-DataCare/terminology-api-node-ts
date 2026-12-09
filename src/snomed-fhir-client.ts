@@ -38,6 +38,7 @@ export class SnomedFhirUpstreamError extends Error {
   public override readonly name = 'SnomedFhirUpstreamError';
 }
 
+/** Read-only FHIR R4 adapter for an operator-configured SNOMED FHIR endpoint. */
 export class SnomedFhirClient implements ValueSetCandidateSource {
   readonly #baseUrl: string;
   readonly #authorization: string | undefined;

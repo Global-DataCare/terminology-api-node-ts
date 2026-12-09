@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Make prepared JSON catalogs the public import workflow. The example
+  deploys from supplied catalog batches and keeps FHIR upstreams optional.
+
 ## 0.2.43 - 2026-12-04
 
 - Prefer English for candidate display and use the available catalog label when the preferred label is absent. Return the actual language for both display and local text, including in reviewed candidates.
@@ -23,6 +28,15 @@
   unchanged.
 
 ## 0.2.39 - 2026-11-16
+
+- Retain qualified designation and edition provenance in prepared catalogs.
+- Preserve per-label provenance in grouped catalog snapshots and filter mounted
+  catalogs by governed sector and source.
+- Preserve catalog labels against online cache overwrites and retain the pinned
+  GPS membership version on GPS-filtered UMLS candidates.
+- Move the service to Node 26.13.0 and exact public FHIR/SOS contracts without
+  transitive GDC dependencies. Reserve the measured bilingual catalog footprint
+  with a 2 GiB container limit.
 
 - Prepare `0.2.38` by failing closed when the normalized PostgreSQL label cache
   receives a semantic-group-constrained search. The cache has no semantic
@@ -85,13 +99,26 @@
   against explicit issuer, audience, JWKS, algorithm and client-ID allowlists,
   while retaining the static service bearer during migration.
 
+- Release `0.2.32` applying the same five-character clinical stem floor to local catalog matching,
+  preventing a medicine name from matching a short connective word in an
+  otherwise unrelated ATC display.
+- Release `0.2.31` rejecting UMLS candidates that share only a short generic word prefix with the
+  requested clinical term, preventing `paracetamol` from matching `para`.
+- Release `0.2.30` handling human ATC and veterinary ATCvet as separate governed catalogs.
+- Release `0.2.29` matching every meaningful clinical query word in imported catalogs while
+  ignoring connective words, so `ULCERA CORNEAL` resolves the official
+  `Úlcera de la córnea` label without broad unrelated fuzzy matches.
+- Release `0.2.28` preserving the separate identities and label provenance of prepared clinical catalogs.
+- Release `0.2.27` with a closed NCBI Taxonomy candidate source for the ten
+  exact animal species that select WHO ATCvet QI branches. It supports bounded
+  scientific/common-name prefix retrieval for DataConv or model ranking while
+  keeping candidate retrieval separate from confirmation.
+
 - Release `0.2.26` preferring each official translated LOINC `SHORTNAME` for
   user-facing candidates, with linguistic display, long common name and formal
   name as ordered fallbacks. Exclude Alpha `ConsumerName` from clinical flows.
 
-- Release `0.2.25` with a one-command importer for a complete official LOINC
-  distribution. It reads `Loinc.csv` once, follows the release's linguistic
-  variant registry and imports every listed BCP 47 locale.
+- Release `0.2.25` preserving distinct locale identities for prepared LOINC catalogs.
 - Support official variants such as `es-ES`, Chinese and Italian that publish
   translated primary parts rather than long/common names by assembling the
   standard colon-delimited LOINC formal name without generated translation.
@@ -125,6 +152,8 @@
 - Release `0.2.20` so candidate searches apply the documented English and R4
   defaults before consulting the encrypted reviewed-mapping cache.
 
+- Release `0.2.19` updating deployment compatibility.
+
 - Release `0.2.18` so multiline or otherwise non-reusable clinical source text
   bypasses the encrypted professional exact-match cache without blocking the
   governed candidate search. Recording such text as a shared reviewed mapping
@@ -153,6 +182,49 @@
 - Add governed `MedicationStatement.code` exact-label and candidate capability:
   veterinary sectors use WHO ATCvet by default and human-health sectors use
   WHO ATC, while preserving the jurisdiction-allowed SNOMED sources.
+
+- Constrain hosted UMLS candidate discovery by governed coding system, FHIR
+  resource semantic group and complete concept words, then fail closed when a
+  candidate has no lexical relation to the requested concept.
+- Accept optional non-identifying specialty context without allowing it to
+  broaden terminology policy, and add deterministic plus live regression
+  evidence that `FRACTURA SESAMOIDEOS` can never yield `Otitis externa`.
+- Prove that the same flat-claim candidate endpoint resolves human WHO ATC
+  influenza terminology without animal species context or product lookup.
+- Remove the premature regional veterinary product endpoint and the direct
+  `vet-data-utils-ts` dependency. The MVP resolves international terminology
+  while the administered commercial product remains free text.
+- Document the neutral `fhir-data-utils-ts` -> `sos-data-utils-ts` ->
+  terminology dependency direction in SYNC, JSDoc and a validated repo skill.
+- Derive the legacy reviewed-mapping resource and element coordinates from the
+  canonical flat claim, so enabling encrypted professional mappings does not
+  break claim-first candidate searches.
+- Make canonical FHIR SearchParameter flat claims the public terminology
+  selectors for immunization: `Immunization.vaccine-code` and
+  `Immunization.target-disease`, retaining FHIR element paths only as
+  projection metadata.
+- Require exact NCBI Taxonomy context for animal vaccine candidate searches,
+  constrain WHO ATCvet results to the governed `QI` species branch, and return
+  requested-language text separately from international English display.
+- Let catalog-only systems such as ATCvet bypass the UMLS adapter without
+  failing the composite search, so the governed local candidate remains usable.
+- Preserve the governed terminology source scope in UMLS candidate responses,
+  so a professional review can be validated and stored against the same
+  jurisdiction policy that authorized the search.
+- Derive the FHIR resource type for ValueSet expansion from the canonical claim
+  or field, while rejecting a conflicting legacy `resourceType` query value.
+- Add the authenticated, paginated `value-set-options` route so BFFs can
+  resolve a governed ValueSet from its canonical flat claim and receive
+  canonical English plus explicit localized/fallback labels.
+- Default omitted language, FHIR version and jurisdiction to English, R4 and
+  international terminology; an omitted terminology version uses the latest
+  installed/default release.
+- Select SNOMED national editions only from deployment-configured jurisdiction
+  mappings; LOINC and WHO ATC identities remain jurisdiction-independent.
+- Bind `AllergyIntolerance.reaction.manifestation` creation to the canonical
+  IPS Allergy Reaction ValueSet and fail closed instead of falling back to
+  unconstrained UMLS candidates.
+- Add an optional FHIR R4 upstream for ValueSet operations with versioned labels.
 
 ## 0.2.5 - 2026-09-15
 
