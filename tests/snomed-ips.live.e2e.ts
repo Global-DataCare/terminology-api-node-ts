@@ -1,5 +1,6 @@
 // Flow contract: a real private SNOMED IPS service governs AllergyIntolerance reaction creation and exact read labels.
 /**
+ * 1. An operator-provided FHIR endpoint exposes the required versioned terminologies and IPS ValueSets.
  * 2. A UI search expands only the canonical Allergy Reaction ValueSet and reports the loaded terminology version.
  * 3. An IPS member resolves to English display; requested local text appears only when an official designation exists.
  * 4. A valid SNOMED code outside the ValueSet is neither enriched nor offered for creation.

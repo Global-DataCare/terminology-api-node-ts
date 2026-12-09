@@ -9,6 +9,10 @@ bearer tokens.
 Repository rules and executable contracts are indexed in
 [`docs/RULES_INDEX.md`](docs/RULES_INDEX.md).
 
+See [terminology licences and attribution](docs/TERMINOLOGY_NOTICES.md) for
+catalog notices and the conditions that apply when an operator serves or
+redistributes terminology data.
+
 The `0.2.38` correction prevents the normalized PostgreSQL label cache from
 answering a semantic-group-constrained candidate request because that schema
 does not store UMLS semantic membership. `Condition.code` discovery therefore
@@ -270,73 +274,42 @@ Use Node 26.13.0 for local checks and the service image.
 ```sh
 npm ci
 npm run check
-UMLS_API_KEY=... TERMINOLOGY_TRUSTED_OIDC_PROVIDERS_JSON='[...]' npm start
+TERMINOLOGY_UPSTREAM_UMLS_ENABLED=false npm start
 ```
 
-### Local SNOMED IPS service
+The checked-in `.env.example` documents all runtime variables. Secrets must be
+provided by the runtime secret manager, not stored in catalog files or images.
+`TERMINOLOGY_DATABASE_URL` enables the normalized PostgreSQL store. On startup,
+the service idempotently imports mounted releases into one concept row per
+`system|code`, one current label per language and one governed membership per
+source. Repeated GPS concepts across files and releases therefore do not create
+duplicate terminology. A source release is recorded once with optional
+effective dates; it is not repeated in every translation row or used as label
+identity. Successful official UMLS lookups are copied into the
+same label table with upstream provenance, so later requests reuse them locally.
+An existing FHIR terminology endpoint is optional. Configure its URL with
+`SNOMED_FHIR_BASE_URL` if the deployment uses external ValueSet operations.
 
-The ValueSet definition remains native FHIR (`url`, `version`, `compose`). A
-JSON:API persistence/cache projection may identify an expansion by canonical
-URL, ValueSet version, FHIR version and a `terminologyVersions` map. Do not use
-separate nullable fields such as `snomedGpsVersion`, `loincVersion` or
-`whoAtcVersion`, and do not assign a random UUID to a versioned expansion whose
-identity can be derived deterministically from those inputs.
-
-The live IPS evidence is fail-closed: it requires the canonical fixture and a
-real UMLS key and never reports a missing credential as a skipped test:
-
-```sh
-UMLS_CREDENTIAL_FILE=/secure/umls.txt \
-IPS_ALL_SECTIONS_FIXTURE=/workspace/gdc-common-utils-ts/fixtures/fhir-ips-bundle-all-sections.json \
-npm run test:e2e:live:file
-```
-
-The same live gate includes workbook-derived veterinary Condition terms. It
-requires a relevant result for `sesamoid fracture` and explicitly rejects
-`Otitis externa`; mocked UMLS responses are unit-test fixtures only and are not
-accepted as live integration evidence.
+`NCBI_EUTILS_EMAIL` enables the exact TaxId fallback; `NCBI_EUTILS_TOOL`,
+`NCBI_EUTILS_API_KEY` and `NCBI_EUTILS_BASE_URL` configure the official
+E-utilities request. Without that email the service remains catalog-only.
 
 ## Catalog import CLI
 
-Build once, then import a historic primary document atomically:
+Import the prepared JSON:API catalog supplied by the catalog operator.
 
 ```sh
 npm run build
 TERMINOLOGY_CATALOG_DIR=/var/lib/terminology/catalogs \
-  node dist/cli.js import /imports/primary-document.json
+  node dist/cli.js import /imports/catalog.json
 ```
 
-This produces `es--ICD10--2008.json`; it does not ingest the more specific
-CIE-10-ES diagnosis or procedure codes under the WHO ICD-10 URI.
-
-AEMPS publishes separate Spanish master dictionaries for human ATC (CIMA) and
-veterinary ATCvet (CIMA Vet). Import each dated API snapshot under its own WHO
-coding-system identity; neither dictionary is a translation fallback for the
-other:
-
-The importer reads every paginated master row, rejects incomplete snapshots and
-stores only syntactically canonical ATC/ATCvet codes. AEMPS-local placeholders
-such as codes containing underscores are counted in provenance but are not
-misrepresented as WHO codes. The date is mandatory because AEMPS updates these
-operational masters independently of a named WHO release.
-
-Import the official source-language LOINC release and then any official
-linguistic variants included in that exact distribution. LOINC downloads
-require acceptance of the LOINC licence; the release files remain outside Git
-and container images.
-
-The importer writes separate `active` and `inactive` catalog artifacts for the
-same system, language and release. Candidate search and the default offline
-creation snapshot read only `active`; exact-code label lookup tries active
-labels first and may return an inactive historic label with `active: false`.
-This keeps inactive terminology available for translation without offering it
-when users create new data. Language packs follow the same split.
-
-The same command works through `kubectl exec`, but the repeatable Kubernetes
-path is `deploy/import-job.example.yaml`: run a short-lived Job with the same
-immutable image and PVC. Restart the API Deployment after an import so every
-replica loads the same catalog snapshot. Do not bake licensed terminology data
-into the public image.
+For Kubernetes, use [the import Job](deploy/import-job.example.yaml). Mount the
+supplied batch with its `catalogs/` directory and `SHA256SUMS`, and keep its
+licence notices with the delivery. Start or restart the API after the Job
+completes so it loads the catalog and, when configured, synchronizes it with
+PostgreSQL. Check an expected label from the delivered inventory via the API
+before making the service available to callers.
 
 Configure `REVIEWED_MAPPING_ENCRYPTION_KEY_BASE64` from exactly 32 random bytes
 held in the runtime secret manager and keep `REVIEWED_MAPPING_FILE` on the same
@@ -346,8 +319,10 @@ migration; replacing it directly makes historic mappings unreadable.
 ## Kubernetes
 
 The Helm delivery guide covers DNS and TLS, catalog import, and portal
-authorisation. [English](docs/KUBERNETES_DELIVERY.md) ·
-[Español](docs/KUBERNETES_DELIVERY.es.md).
+authorisation.
+
+- [English deployment guide](docs/KUBERNETES_DELIVERY.md)
+- [Guía de despliegue en español](docs/KUBERNETES_DELIVERY.es.md)
 
 `deploy/kubernetes.yaml` deliberately contains an image placeholder and secret
 references, never credentials. Replace `TERMINOLOGY_IMAGE_BY_DIGEST`, create the
@@ -362,3 +337,8 @@ and source membership separately; it is not exposed outside the namespace.
 
 ## PostgreSQL terminology cache
 
+The public contract deliberately does not depend on NLM response objects.
+PostgreSQL now normalizes mounted official catalogs and copies successful online
+labels using exact code identity. Release/version is source metadata with an
+optional validity period, not a dimension that duplicates labels. Imported catalogs and upstream labels
+retain their source-specific provenance and licence terms.

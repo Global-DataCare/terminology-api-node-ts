@@ -12,6 +12,8 @@ Terminology API. It does not grant product, clinical or deployment authority.
 - [`SYNC.md`](../SYNC.md) records the selective synchronization boundary.
 - [`openapi.yaml`](../openapi.yaml) is the generated public HTTP contract.
 - [`package.json`](../package.json) owns the release version and local gates.
+- [Terminology licences and attribution](TERMINOLOGY_NOTICES.md) records source
+  notices for deployment, imports and distribution.
 
 ## Executable contracts
 

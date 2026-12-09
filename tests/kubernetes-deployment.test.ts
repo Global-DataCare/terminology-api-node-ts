@@ -66,4 +66,17 @@ test('pins a private normalized PostgreSQL terminology store', async () => {
   assert.doesNotMatch(deployment, /kind:\s*(?:Ingress|HTTPRoute)/);
 });
 
+test('imports a supplied JSON batch from a persistent volume', async () => {
+  const job = await readFile(new URL('../deploy/import-job.example.yaml', import.meta.url), 'utf8');
 
+  assert.match(job, /sha256sum -c SHA256SUMS/);
+  assert.match(job, /node .*cli\.js import "\$catalog"/);
+  assert.match(job, /persistentVolumeClaim: \{ claimName: terminology-import \}/);
+});
+
+test('uses prepared catalogs by default and accepts an optional remote terminology endpoint', async () => {
+  const deployment = await readFile(new URL('../deploy/kubernetes.yaml', import.meta.url), 'utf8');
+
+  assert.match(deployment, /TERMINOLOGY_UPSTREAM_UMLS_ENABLED, value: 'false'/);
+  assert.match(deployment, /key: snomed-fhir-base-url, optional: true/);
+});

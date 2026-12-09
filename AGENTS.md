@@ -24,6 +24,9 @@ owners instead of selecting an unverified fallback.
 - Keep upstream credentials, static tokens, private catalog configuration and
   operational evidence out of Git. Authentication requires an exact configured
   issuer, audience, client and algorithm contract.
+- Document and ship only prepared JSON ingestion in the public catalog
+  tooling. Keep source acquisition, translation, regional preparation, and
+  upstream terminology provisioning with the infrastructure operator.
 
 ## Required gates
 
